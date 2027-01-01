@@ -27,6 +27,15 @@ import {
   type N8nWorkflow,
   type WorkflowStageInput,
 } from "./desktop-app/src/lib/n8nArchitect.ts";
+import {
+  buildCdpLaunchArgs,
+  buildPadRunUri,
+  buildUiVisionUrl,
+  generatePadRobinScript,
+  parseExtensionManifest,
+  type DebugBrowserKind,
+  type DetectedExtension,
+} from "./desktop-app/src/lib/browserAutomation.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1535,6 +1544,95 @@ const PC_ASSISTANT_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "browser_cdp_launch",
+      description: "Launch Chrome or Edge with remote debugging on port 9222 using a persistent AetherOS profile.",
+      parameters: {
+        type: "object",
+        properties: { browser: { type: "string", enum: ["chrome", "edge"] }, startUrl: { type: "string" } },
+        required: ["browser"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "browser_cdp_tabs",
+      description: "List open tabs in the debug Chrome/Edge browser (port 9222).",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "browser_cdp_action",
+      description: "Execute a CDP action on a browser tab: extract_dom, click_selector, type_text, press_key, scroll, evaluate_js, capture_screenshot, read_console_errors, navigate, focus_tab, close_tab.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string" },
+          tabId: { type: "string" },
+          selector: { type: "string" },
+          value: { type: "string" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "browser_run_uivision",
+      description: "Launch/trigger a UI.Vision RPA macro inside the debug browser.",
+      parameters: {
+        type: "object",
+        properties: { macro: { type: "string" }, extensionId: { type: "string" } },
+        required: ["macro"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "microsoft_pad_generate_or_run",
+      description: "Generate a Power Automate Desktop (PAD) Robin Script or trigger a local PAD flow.",
+      parameters: {
+        type: "object",
+        properties: {
+          mode: { type: "string", enum: ["generate", "run"] },
+          goalOrFlowName: { type: "string" },
+          targetUrl: { type: "string" },
+        },
+        required: ["mode", "goalOrFlowName"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "microsoft_playwright_run",
+      description: "Run a Playwright script connected over CDP (http://127.0.0.1:9222) or headless Chromium.",
+      parameters: {
+        type: "object",
+        properties: { name: { type: "string" }, script: { type: "string" } },
+        required: ["name", "script"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_local_cli_import",
+      description: "Import a generated workflow JSON directly into local zero-limit n8n via n8n import:workflow CLI.",
+      parameters: {
+        type: "object",
+        properties: { workflow: { type: "object" } },
+        required: ["workflow"],
+      },
+    },
+  },
 ];
 
 async function executePcTool(name: string, args: Record<string, unknown>): Promise<string> {
@@ -1776,6 +1874,56 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
       });
       const text = redactSecrets(await resp.text().catch(() => ""));
       return JSON.stringify({ ok: resp.ok, status: resp.status, body: text.slice(0, 2000) });
+    }
+
+    if (name === "browser_cdp_launch") {
+      const browser = (args.browser === "edge" ? "edge" : "chrome") as DebugBrowserKind;
+      return JSON.stringify(await launchCdpBrowser(browser, args.startUrl ? String(args.startUrl) : undefined));
+    }
+
+    if (name === "browser_cdp_tabs") {
+      return JSON.stringify(await getCdpStatus());
+    }
+
+    if (name === "browser_cdp_action") {
+      return JSON.stringify(
+        await executeCdpAction(
+          String(args.action ?? "extract_dom"),
+          args.tabId ? String(args.tabId) : undefined,
+          args.selector ? String(args.selector) : undefined,
+          args.value ? String(args.value) : undefined,
+        ),
+      );
+    }
+
+    if (name === "browser_run_uivision") {
+      const macro = String(args.macro ?? "").trim();
+      const extId = args.extensionId ? String(args.extensionId) : "gcbalfbdmfieckjlnblleoemohcganoc";
+      const url = `chrome-extension://${extId}/${buildUiVisionUrl(macro)}`;
+      return JSON.stringify(await executeCdpAction("new_tab", undefined, undefined, url));
+    }
+
+    if (name === "microsoft_pad_generate_or_run") {
+      const mode = String(args.mode ?? "generate");
+      const goalOrFlow = String(args.goalOrFlowName ?? "");
+      if (mode === "run") {
+        const uri = buildPadRunUri(goalOrFlow);
+        await executePcTool("open_app_or_url", { target: uri });
+        return JSON.stringify({ ok: true, triggered: uri });
+      }
+      const script = generatePadRobinScript(goalOrFlow, args.targetUrl ? String(args.targetUrl) : undefined);
+      ensureDir(PAD_FLOWS_DIR);
+      const file = path.join(PAD_FLOWS_DIR, `pad-${Date.now()}.robin`);
+      fs.writeFileSync(file, script, "utf8");
+      return JSON.stringify({ ok: true, file, script });
+    }
+
+    if (name === "microsoft_playwright_run") {
+      return JSON.stringify(await runPlaywrightScript(String(args.name ?? "script"), String(args.script ?? "")));
+    }
+
+    if (name === "n8n_local_cli_import") {
+      return JSON.stringify(await localCliImportWorkflow((args.workflow ?? {}) as Partial<N8nWorkflow>));
     }
 
     if (name === "generate_image" || name === "generate_video") {
@@ -5099,6 +5247,368 @@ app.post("/api/n8n/executions/:id/diagnose", async (req: Request, res: Response)
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : "Diagnose failed" });
   }
+});
+
+// ============================================================================
+// Step 7: Chrome/Edge CDP Controller, Extensions/UI.Vision, Microsoft PAD &
+// Playwright Hub, Windows Task Scheduler & Zero-Limit Local n8n CLI
+// ============================================================================
+
+const CDP_PORT = 9222;
+const PAD_FLOWS_DIR = path.join(LOGS_DIR, "pad-flows");
+const PLAYWRIGHT_SCRIPTS_DIR = path.join(LOGS_DIR, "playwright-scripts");
+const BROWSER_PROFILES_DIR = path.join(os.homedir(), ".aether-os", "browser-profiles");
+
+function findBrowserExecutable(browser: DebugBrowserKind): string | null {
+  const candidates =
+    browser === "edge"
+      ? [
+          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+          "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+        ]
+      : [
+          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+          path.join(os.homedir(), "AppData\\Local\\Google\\Chrome\\Application\\chrome.exe"),
+        ];
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
+
+async function getCdpStatus() {
+  try {
+    const [verResp, listResp] = await Promise.all([
+      fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(1500) }),
+      fetch(`http://127.0.0.1:${CDP_PORT}/json/list`, { signal: AbortSignal.timeout(1500) }),
+    ]);
+    if (!verResp.ok) return { connected: false, port: CDP_PORT, tabs: [] };
+    const version = await verResp.json();
+    const tabs = listResp.ok ? await listResp.json() : [];
+    return { connected: true, port: CDP_PORT, version, tabs };
+  } catch {
+    return { connected: false, port: CDP_PORT, tabs: [] };
+  }
+}
+
+async function launchCdpBrowser(browser: DebugBrowserKind, startUrl?: string) {
+  const existing = await getCdpStatus();
+  if (existing.connected) {
+    return { ok: true, alreadyRunning: true, ...existing };
+  }
+  const exe = findBrowserExecutable(browser);
+  if (!exe) {
+    return { ok: false, error: `${browser} executable not found on this machine.` };
+  }
+  const profileDir = path.join(BROWSER_PROFILES_DIR, browser);
+  ensureDir(profileDir);
+  const args = buildCdpLaunchArgs(browser, { port: CDP_PORT, profileDir, startUrl });
+  const child = spawn(exe, args, { detached: true, stdio: "ignore", windowsHide: false });
+  child.unref();
+  await new Promise((r) => setTimeout(r, 1500));
+  return { ok: true, launched: browser, ...(await getCdpStatus()) };
+}
+
+async function sendCdpWsCommand(
+  wsUrl: string,
+  method: string,
+  params: Record<string, unknown> = {},
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    const id = 1;
+    const timer = setTimeout(() => {
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+      reject(new Error(`CDP timeout for ${method}`));
+    }, 8000);
+    ws.addEventListener("open", () => {
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    ws.addEventListener("message", (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data)) as { id?: number; result?: unknown; error?: { message?: string } };
+        if (msg.id === id) {
+          clearTimeout(timer);
+          ws.close();
+          if (msg.error) reject(new Error(msg.error.message || "CDP error"));
+          else resolve(msg.result);
+        }
+      } catch {
+        // ignore
+      }
+    });
+    ws.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error("CDP WebSocket error"));
+    });
+  });
+}
+
+async function executeCdpAction(
+  action: string,
+  tabId?: string,
+  selector?: string,
+  value?: string,
+) {
+  const st = await getCdpStatus();
+  if (!st.connected) return { ok: false, error: "Chrome/Edge CDP (port 9222) is not running." };
+  const tabs = (st.tabs as Array<{ id: string; url: string; title: string; type: string; webSocketDebuggerUrl?: string }>)
+    .filter((t) => t.type === "page");
+
+  if (action === "new_tab") {
+    const u = value ? `http://127.0.0.1:${CDP_PORT}/json/new?${encodeURIComponent(value)}` : `http://127.0.0.1:${CDP_PORT}/json/new`;
+    const r = await fetch(u, { method: "PUT" }).catch(() => fetch(u));
+    return { ok: r.ok, tab: r.ok ? await r.json() : null };
+  }
+
+  const target = (tabId ? tabs.find((t) => t.id === tabId) : tabs[0]) ?? tabs[0];
+  if (!target) return { ok: false, error: "No active page tab found." };
+
+  if (action === "focus_tab") {
+    const r = await fetch(`http://127.0.0.1:${CDP_PORT}/json/activate/${target.id}`);
+    return { ok: r.ok, tabId: target.id };
+  }
+  if (action === "close_tab") {
+    const r = await fetch(`http://127.0.0.1:${CDP_PORT}/json/close/${target.id}`);
+    return { ok: r.ok, closed: target.id };
+  }
+  if (!target.webSocketDebuggerUrl) {
+    return { ok: false, error: "Tab has no WebSocket debugger URL." };
+  }
+
+  if (action === "navigate" && value) {
+    return { ok: true, result: await sendCdpWsCommand(target.webSocketDebuggerUrl, "Page.navigate", { url: value }) };
+  }
+  if (action === "reload") {
+    return { ok: true, result: await sendCdpWsCommand(target.webSocketDebuggerUrl, "Page.reload", {}) };
+  }
+  if (action === "capture_screenshot") {
+    const shot = (await sendCdpWsCommand(target.webSocketDebuggerUrl, "Page.captureScreenshot", { format: "png" })) as { data?: string };
+    return { ok: true, bytes: shot.data?.length ?? 0, dataBase64Preview: shot.data?.slice(0, 64) };
+  }
+
+  const evalJs = async (expression: string) => {
+    const res = (await sendCdpWsCommand(target.webSocketDebuggerUrl!, "Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+    })) as { result?: { value?: unknown } };
+    return res?.result?.value;
+  };
+
+  if (action === "extract_dom") {
+    const dom = await evalJs(`(() => Array.from(document.querySelectorAll('a,button,input,textarea,select')).slice(0,60).map(el => ({ tag: el.tagName.toLowerCase(), text: (el.innerText || el.value || el.placeholder || '').trim().slice(0,80), id: el.id || null, name: el.getAttribute('name') })))()`);
+    return { ok: true, elements: dom };
+  }
+  if (action === "click_selector" && selector) {
+    const clicked = await evalJs(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
+    return { ok: Boolean(clicked), selector };
+  }
+  if (action === "type_text" && selector && value !== undefined) {
+    const typed = await evalJs(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.focus(); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    return { ok: Boolean(typed), selector };
+  }
+  if (action === "scroll") {
+    await evalJs(`window.scrollBy(0, ${Number(value) || 400})`);
+    return { ok: true };
+  }
+  if (action === "evaluate_js" && value) {
+    return { ok: true, value: await evalJs(value) };
+  }
+  return { ok: false, error: `Unsupported CDP action: ${action}` };
+}
+
+function scanInstalledExtensions(): DetectedExtension[] {
+  const roots = [
+    path.join(BROWSER_PROFILES_DIR, "chrome", "Default", "Extensions"),
+    path.join(BROWSER_PROFILES_DIR, "edge", "Default", "Extensions"),
+    path.join(os.homedir(), "AppData\\Local\\Google\\Chrome\\User Data\\Default\\Extensions"),
+    path.join(os.homedir(), "AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Extensions"),
+  ];
+  const found: DetectedExtension[] = [];
+  const seen = new Set<string>();
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue;
+    for (const extDir of fs.readdirSync(root, { withFileTypes: true })) {
+      if (!extDir.isDirectory() || seen.has(extDir.name)) continue;
+      const extPath = path.join(root, extDir.name);
+      const versions = fs.readdirSync(extPath, { withFileTypes: true }).filter((d) => d.isDirectory());
+      const verDir = versions[0];
+      if (!verDir) continue;
+      const manifestPath = path.join(extPath, verDir.name, "manifest.json");
+      if (!fs.existsSync(manifestPath)) continue;
+      try {
+        const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+        found.push(parseExtensionManifest(raw, extDir.name, manifestPath));
+        seen.add(extDir.name);
+      } catch {
+        // skip malformed manifest
+      }
+    }
+  }
+  return found;
+}
+
+async function runPlaywrightScript(name: string, script: string) {
+  ensureDir(PLAYWRIGHT_SCRIPTS_DIR);
+  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_") || "pw_script";
+  const scriptPath = path.join(PLAYWRIGHT_SCRIPTS_DIR, `${safeName}.mjs`);
+  fs.writeFileSync(scriptPath, script, "utf8");
+  const out = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile("node", [scriptPath], { cwd: __dirname, timeout: 30000, windowsHide: true }, (err, stdout, stderr) => {
+      const code = err && typeof (err as { code?: number }).code === "number" ? (err as { code?: number }).code! : err ? 1 : 0;
+      resolve({
+        code,
+        stdout: redactSecrets(String(stdout || "")).slice(0, 3000),
+        stderr: redactSecrets(String(stderr || "")).slice(0, 1500),
+      });
+    });
+  });
+  return { ok: out.code === 0, scriptPath, ...out };
+}
+
+async function localCliImportWorkflow(rawWf: Partial<N8nWorkflow>) {
+  const { workflow, report } = validateAndLayoutN8nWorkflow(rawWf);
+  const tmpFile = path.join(LOGS_DIR, `n8n-import-${Date.now()}.json`);
+  fs.writeFileSync(tmpFile, JSON.stringify(workflow, null, 2), "utf8");
+  const res = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile("npx", ["-y", "n8n", "import:workflow", `--input=${tmpFile}`], { cwd: __dirname, timeout: 30000, windowsHide: true, shell: process.platform === "win32" }, (err, stdout, stderr) => {
+      const code = err && typeof (err as { code?: number }).code === "number" ? (err as { code?: number }).code! : err ? 1 : 0;
+      resolve({ code, stdout: redactSecrets(String(stdout || "")), stderr: redactSecrets(String(stderr || "")) });
+    });
+  });
+  return { ok: res.code === 0, workflowName: workflow.name, report, ...res };
+}
+
+app.get("/api/browser/cdp/status", async (_req: Request, res: Response) => {
+  res.json(await getCdpStatus());
+});
+
+app.post("/api/browser/cdp/launch", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { browser?: DebugBrowserKind; startUrl?: string };
+  res.json(await launchCdpBrowser(body.browser === "edge" ? "edge" : "chrome", body.startUrl));
+});
+
+app.post("/api/browser/cdp/action", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { action?: string; tabId?: string; selector?: string; value?: string };
+  res.json(await executeCdpAction(body.action || "extract_dom", body.tabId, body.selector, body.value));
+});
+
+app.get("/api/browser/extensions", (_req: Request, res: Response) => {
+  res.json({ extensions: scanInstalledExtensions() });
+});
+
+app.post("/api/browser/extensions/run", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { extensionId?: string; macro?: string; popupUrl?: string };
+  const targetUrl = body.macro
+    ? `chrome-extension://${body.extensionId || "gcbalfbdmfieckjlnblleoemohcganoc"}/${buildUiVisionUrl(body.macro)}`
+    : body.popupUrl || "";
+  if (!targetUrl) {
+    res.status(400).json({ error: "Missing macro or popupUrl." });
+    return;
+  }
+  res.json(await executeCdpAction("new_tab", undefined, undefined, targetUrl));
+});
+
+app.get("/api/microsoft/pad/status", async (_req: Request, res: Response) => {
+  const padExe = [
+    "C:\\Program Files (x86)\\Power Automate Desktop\\PAD.Console.Host.exe",
+    "C:\\Program Files\\Power Automate Desktop\\PAD.Console.Host.exe",
+  ].find((p) => fs.existsSync(p));
+  res.json({ installed: Boolean(padExe), path: padExe || null, wingetId: "Microsoft.PowerAutomateDesktop" });
+});
+
+app.post("/api/microsoft/pad/generate", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { goal?: string; targetUrl?: string };
+  const script = generatePadRobinScript(body.goal || "Launch Edge", body.targetUrl);
+  ensureDir(PAD_FLOWS_DIR);
+  const filePath = path.join(PAD_FLOWS_DIR, `pad-${Date.now()}.robin`);
+  fs.writeFileSync(filePath, script, "utf8");
+  res.json({ ok: true, filePath, script });
+});
+
+app.post("/api/microsoft/pad/run", express.json(), async (req: Request, res: Response) => {
+  const flowName = String((req.body as { workflowName?: string })?.workflowName ?? "").trim();
+  if (!flowName) {
+    res.status(400).json({ error: "Missing workflowName." });
+    return;
+  }
+  const uri = buildPadRunUri(flowName);
+  await executePcTool("open_app_or_url", { target: uri });
+  res.json({ ok: true, uri });
+});
+
+app.get("/api/microsoft/playwright/scripts", (_req: Request, res: Response) => {
+  ensureDir(PLAYWRIGHT_SCRIPTS_DIR);
+  const scripts = fs.readdirSync(PLAYWRIGHT_SCRIPTS_DIR).filter((f) => f.endsWith(".mjs"));
+  res.json({ scripts });
+});
+
+app.post("/api/microsoft/playwright/run", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { name?: string; script?: string };
+  if (!body.script?.trim()) {
+    res.status(400).json({ error: "Missing Playwright script." });
+    return;
+  }
+  res.json(await runPlaywrightScript(body.name || "aether-pw", body.script));
+});
+
+app.get("/api/microsoft/scheduler", async (_req: Request, res: Response) => {
+  if (process.platform !== "win32") {
+    res.json({ tasks: [] });
+    return;
+  }
+  const out = await new Promise<string>((resolve) => {
+    execFile("schtasks", ["/Query", "/TN", "\\AetherOS\\", "/FO", "CSV", "/NH"], { windowsHide: true }, (_e, stdout) =>
+      resolve(String(stdout || "")),
+    );
+  });
+  const tasks = out
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line) => line.split(",").map((c) => c.replace(/^"|"$/g, "")));
+  res.json({ tasks });
+});
+
+app.post("/api/microsoft/scheduler", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { name?: string; command?: string; schedule?: string };
+  const safeName = String(body.name || "Task").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const out = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile(
+      "schtasks",
+      ["/Create", "/F", "/SC", body.schedule || "DAILY", "/TN", `\\AetherOS\\${safeName}`, "/TR", String(body.command || "cmd /c echo AetherOS")],
+      { windowsHide: true },
+      (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout: String(stdout || ""), stderr: String(stderr || "") }),
+    );
+  });
+  res.json({ ok: out.code === 0, ...out });
+});
+
+app.delete("/api/microsoft/scheduler/:name", async (req: Request, res: Response) => {
+  const safeName = String(req.params.name || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const out = await new Promise<{ code: number }>((resolve) => {
+    execFile("schtasks", ["/Delete", "/F", "/TN", `\\AetherOS\\${safeName}`], { windowsHide: true }, (err) =>
+      resolve({ code: err ? 1 : 0 }),
+    );
+  });
+  res.json({ ok: out.code === 0 });
+});
+
+app.post("/api/n8n/local-cli-import", express.json({ limit: "2mb" }), async (req: Request, res: Response) => {
+  res.json(await localCliImportWorkflow((req.body ?? {}) as Partial<N8nWorkflow>));
+});
+
+app.post("/api/n8n/local-cli-export", async (_req: Request, res: Response) => {
+  const outDir = path.join(LOGS_DIR, "n8n-backups");
+  ensureDir(outDir);
+  const resCli = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile("npx", ["-y", "n8n", "export:workflow", "--all", `--output=${outDir}`], { cwd: __dirname, timeout: 30000, windowsHide: true, shell: process.platform === "win32" }, (err, stdout, stderr) => {
+      resolve({ code: err ? 1 : 0, stdout: redactSecrets(String(stdout || "")), stderr: redactSecrets(String(stderr || "")) });
+    });
+  });
+  res.json({ ok: resCli.code === 0, outDir, ...resCli });
 });
 
 async function startServer() {

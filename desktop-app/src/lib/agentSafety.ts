@@ -87,6 +87,7 @@ const TIER_0_READ_ONLY_TOOLS = new Set([
   "analyze_document",
   "analyze_tabular",
   "uipi_preflight",
+  "browser_cdp_tabs",
 ]);
 
 const TIER_1_LOCAL_REVERSIBLE_TOOLS = new Set([
@@ -106,6 +107,9 @@ const TIER_2_MUTATING_TOOLS = new Set([
   "generate_video",
   "n8n_deploy_workflow",
   "n8n_delete_workflow",
+  "microsoft_pad_run",
+  "microsoft_playwright_run",
+  "scheduler_create",
 ]);
 
 export function classifyToolRisk(
@@ -151,6 +155,14 @@ export function classifyToolRisk(
   let tier: RiskTier = 1;
   if (TIER_0_READ_ONLY_TOOLS.has(toolName)) {
     tier = 0;
+  } else if (toolName === "browser_cdp_action") {
+    const act = String(args.action ?? "").toLowerCase();
+    tier =
+      act === "extract_dom" || act === "capture_screenshot" || act === "read_console_errors"
+        ? 0
+        : act === "evaluate_js"
+          ? 2
+          : 1;
   } else if (TIER_2_MUTATING_TOOLS.has(toolName) || toolName.startsWith("mcp_")) {
     tier = 2;
   } else if (toolName === "manage_ollama") {

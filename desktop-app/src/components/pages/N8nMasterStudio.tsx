@@ -273,15 +273,20 @@ export const N8nMasterStudio: React.FC = () => {
             Goal-to-Blueprint advisor, unlimited-length multi-stage compiler, zero-overlap layout, and live execution healer.
           </p>
         </div>
-        <span
-          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${
-            status?.healthy
-              ? "bg-emerald-500/15 text-emerald-400"
-              : "bg-amber-500/15 text-amber-400"
-          }`}
-        >
-          {status?.healthy ? (status.apiReady ? "n8n API Ready" : "n8n Online (No API Key)") : "n8n Offline"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-1 text-[10px] font-semibold uppercase text-emerald-400">
+            Local Zero-Limit Mode (Unlimited Executions)
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${
+              status?.healthy
+                ? "bg-emerald-500/15 text-emerald-400"
+                : "bg-amber-500/15 text-amber-400"
+            }`}
+          >
+            {status?.healthy ? (status.apiReady ? "n8n API Ready" : "n8n Online (No API Key)") : "n8n Offline"}
+          </span>
+        </div>
       </div>
 
       {/* Connection Bar */}
@@ -411,6 +416,23 @@ export const N8nMasterStudio: React.FC = () => {
                 >
                   <Download className="h-3 w-3" />
                   Export .json
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    const r = await fetch("/api/n8n/local-cli-import", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(builtWorkflow),
+                    });
+                    toast[r.ok ? "success" : "error"](
+                      r.ok ? "Imported via local n8n CLI!" : "CLI import failed",
+                    );
+                  }}
+                  className="cursor-pointer rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-400"
+                >
+                  CLI Import (No Key)
                 </button>
                 <button
                   type="button"

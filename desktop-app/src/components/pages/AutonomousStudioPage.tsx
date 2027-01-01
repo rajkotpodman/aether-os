@@ -26,6 +26,7 @@ import {
 } from "@/lib/agentSafety";
 import { Page, PageHeader } from "@/components/ui/Page";
 import { N8nMasterStudio } from "./N8nMasterStudio";
+import { BrowserMicrosoftHub } from "./BrowserMicrosoftHub";
 
 interface VoiceSkill {
   slug: string;
@@ -491,6 +492,9 @@ export const AutonomousStudioPage: React.FC = () => {
 
         {/* n8n Master Studio */}
         <N8nMasterStudio />
+
+        {/* Browser CDP & Microsoft Automation Hub */}
+        <BrowserMicrosoftHub />
 
         {/* Time Machine Undo History */}
         <div className="spatial-glass rounded-2xl p-5">
