@@ -15,6 +15,11 @@ import {
 import { toast } from "sonner";
 import { isRealTauri } from "@/lib/runtime";
 import { loadAvatarPrefs, saveAvatarPrefs } from "@/lib/avatarState";
+import {
+  loadLiveTalkPrefs,
+  saveLiveTalkPrefs,
+  type LanguageLock,
+} from "@/lib/liveTalkEngine";
 import { useModelSlots } from "./useModelSlots";
 import { useSettings } from "@/hooks/useSettings";
 import { applyThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme";
@@ -47,6 +52,18 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
   const [stealth, setStealth] = useState<boolean>(() => loadAvatarPrefs().stealthMode);
   const [avatarVisible, setAvatarVisible] = useState<boolean>(() => loadAvatarPrefs().enabled);
   const [halted, setHalted] = useState(false);
+  const [langLock, setLangLock] = useState<LanguageLock>(
+    () => loadLiveTalkPrefs().languageLock,
+  );
+
+  useEffect(() => {
+    const onPrefs = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ languageLock?: LanguageLock }>).detail;
+      if (detail?.languageLock) setLangLock(detail.languageLock);
+    };
+    window.addEventListener("aether:live-talk-prefs", onPrefs);
+    return () => window.removeEventListener("aether:live-talk-prefs", onPrefs);
+  }, []);
 
   const themePref = (settings?.theme ?? "dark") as ThemePreference;
   const resolvedTheme = resolveTheme(themePref);
@@ -229,8 +246,26 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
         </div>
       </div>
 
-      {/* Right: Quick Command Palette, Theme, Stealth, Avatar, Emergency Stop */}
+      {/* Right: Quick Command Palette, Language Lock, Theme, Stealth, Avatar, Emergency Stop */}
       <div className="flex shrink-0 items-center gap-1.5">
+        <select
+          aria-label="Language Lock"
+          title="Persistent Language Lock (Auto / English / Hindi / Gujarati)"
+          value={langLock}
+          onChange={(e) => {
+            const next = saveLiveTalkPrefs({
+              languageLock: e.target.value as LanguageLock,
+            });
+            setLangLock(next.languageLock);
+          }}
+          className="h-7 cursor-pointer rounded-lg border border-hairline bg-surface/60 px-2 text-[11px] font-medium text-ink focus:border-accent focus:outline-none"
+        >
+          <option value="auto">Lang: Auto</option>
+          <option value="en">Lang: EN</option>
+          <option value="hi">Lang: HI</option>
+          <option value="gu">Lang: GU</option>
+        </select>
+
         <button
           type="button"
           onClick={onOpenCommandPalette}

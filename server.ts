@@ -1954,12 +1954,20 @@ app.post(
 
     const savedPrefs = loadVoicePrefs();
     const detectedLang = detectLanguageSwitch(prompt);
+    const reqLock =
+      body.languageLock === "hi" || body.languageLock === "gu" || body.languageLock === "en" || body.languageLock === "auto"
+        ? body.languageLock
+        : null;
     const reqLang =
       body.preferredLanguage === "hi" || body.preferredLanguage === "gu" || body.preferredLanguage === "en"
         ? body.preferredLanguage
         : null;
     const preferredLanguage: "en" | "hi" | "gu" =
-      detectedLang ?? reqLang ?? savedPrefs.preferredLanguage ?? "en";
+      detectedLang ??
+      (reqLock && reqLock !== "auto" ? reqLock : null) ??
+      reqLang ??
+      savedPrefs.preferredLanguage ??
+      "en";
     if (detectedLang && detectedLang !== savedPrefs.preferredLanguage) {
       writeJsonAtomic(VOICE_PREFS_FILE, { ...savedPrefs, preferredLanguage: detectedLang });
     }
@@ -2116,7 +2124,7 @@ RULES:
                 const result = await executePcTool(tu.name!, tu.input ?? {});
                 workingMessages.push({
                   role: "user",
-                  content: `Tool ${tu.name} result: ${result}`,
+                  content: `Tool ${tu.name} result: ${result}\n[Language Lock: Reply strictly in ${langLabel} (${preferredLanguage}). Give 1 short confirmation sentence and stop—never revert to English.]`,
                 });
               }
               continue;
@@ -2333,8 +2341,17 @@ app.post(
         }
 
         const data = (await upstream.json()) as { text?: string };
+        const rawText = (data.text ?? "").trim();
+        const stripped = rawText.replace(/[\s.!?।,;:~"'`]+/g, " ").trim();
+        const isHallucination =
+          !stripped ||
+          stripped.length < 3 ||
+          /^(thank you(?:\s+for\s+watching)?|thanks(?:\s+for\s+watching)?|subtitles\s+by.*|captions\s+by.*|you|bye|goodbye|\[blank_audio\]|\(blank_audio\)|\[music\]|\(music\)|\[applause\]|\(applause\)|\[silence\]|\(silence\)|♪+|\.+|uh+|um+|ah+|hmm+)$/i.test(
+            stripped,
+          );
         res.json({
-          text: (data.text ?? "").trim(),
+          text: isHallucination ? "" : rawText,
+          filtered: isHallucination,
           model: sttModel,
         });
         return;
