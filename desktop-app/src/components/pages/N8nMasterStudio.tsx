@@ -77,15 +77,18 @@ export const N8nMasterStudio: React.FC = () => {
     try {
       const st = await fetch("/api/n8n/status").then((r) => (r.ok ? r.json() : null));
       if (st) {
-        setStatus(st as N8nStatus);
-        if ((st as N8nStatus).baseUrl) setBaseUrl((st as N8nStatus).baseUrl);
+        const s = st as N8nStatus;
+        setStatus(s);
+        if (s.baseUrl) setBaseUrl(s.baseUrl);
+        if (s.healthy && s.apiReady) {
+          const [wfs, exs] = await Promise.all([
+            fetch("/api/n8n/workflows").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch("/api/n8n/executions?limit=10").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          ]);
+          if (wfs?.workflows) setWorkflows(wfs.workflows as N8nWorkflowSummary[]);
+          if (exs?.executions) setExecutions(exs.executions as N8nExecutionSummary[]);
+        }
       }
-      const [wfs, exs] = await Promise.all([
-        fetch("/api/n8n/workflows").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch("/api/n8n/executions?limit=10").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      ]);
-      if (wfs?.workflows) setWorkflows(wfs.workflows as N8nWorkflowSummary[]);
-      if (exs?.executions) setExecutions(exs.executions as N8nExecutionSummary[]);
     } catch {
       // offline fallback
     }

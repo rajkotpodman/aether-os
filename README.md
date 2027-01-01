@@ -9,7 +9,6 @@ Built by **Jignesh Kariya**
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078d4?style=for-the-badge&logo=windows)](docs/INSTALLATION.md)
 [![Tauri 2 + Rust](https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React-f97316?style=for-the-badge&logo=rust)](docs/ARCHITECTURE.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-22d3ee?style=for-the-badge&logo=githubactions)](.github/workflows/ci.yml)
 
 *Voice-first desktop command center with an always-on floating avatar, screen-share stealth mode, universal Hugging Face model store, GGUF malware radar, zero-limit local n8n architect, Chrome/Edge CDP control, and a 4-tier safety gate.*
 
@@ -36,9 +35,8 @@ Built by **Jignesh Kariya**
 
 ## Quick Start
 
-### Option A: Windows Installer (Recommended)
-1. Download `AetherOS_1.0.0_x64-setup.exe` or `.msi` from [GitHub Releases](../../releases) (built automatically by [release-windows.yml](.github/workflows/release-windows.yml)).
-2. Run the installer and launch **AetherOS**.
+### Option A: Run Locally (1-Click)
+Double-click `start-local.bat` to start the local backend and frontend on `http://localhost:3000`.
 
 ### Option B: Run from Source
 ```bash

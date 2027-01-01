@@ -1,6 +1,6 @@
 import express from "express";
 import type { Request, Response } from "express";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -3568,6 +3568,15 @@ function readJsonArray<T>(filePath: string): T[] {
   }
 }
 
+function readJsonSafe<T>(filePath: string, fallback: T): T {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, "utf8")) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 function writeJsonAtomic(filePath: string, data: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp`;
@@ -5328,10 +5337,15 @@ app.post("/api/n8n/manage", express.json(), async (req: Request, res: Response) 
 
 app.get("/api/n8n/workflows", async (_req: Request, res: Response) => {
   try {
+    const st = await probeN8nStatus();
+    if (!st.healthy || !st.apiReady) {
+      res.json({ offline: true, workflows: [] });
+      return;
+    }
     const data = await n8nApiFetch<{ data?: unknown[] }>("/api/v1/workflows");
     res.json({ workflows: data.data ?? data ?? [] });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to list workflows", workflows: [] });
+    res.json({ offline: true, error: err instanceof Error ? err.message : "Failed to list workflows", workflows: [] });
   }
 });
 
@@ -5416,11 +5430,16 @@ app.post("/api/n8n/webhook-trigger", express.json(), async (req: Request, res: R
 
 app.get("/api/n8n/executions", async (req: Request, res: Response) => {
   try {
+    const st = await probeN8nStatus();
+    if (!st.healthy || !st.apiReady) {
+      res.json({ offline: true, executions: [] });
+      return;
+    }
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const data = await n8nApiFetch<{ data?: unknown[] }>(`/api/v1/executions?limit=${limit}`);
     res.json({ executions: data.data ?? data ?? [] });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to list executions", executions: [] });
+    res.json({ offline: true, error: err instanceof Error ? err.message : "Failed to list executions", executions: [] });
   }
 });
 
@@ -6144,6 +6163,25 @@ function startGatewayServer() {
   });
 }
 
+app.get("/health", (_req: Request, res: Response) => {
+  res.json({ ok: true, service: "aether-os", version: "1.0.0", port: PORT });
+});
+
+app.get("/api/health", (_req: Request, res: Response) => {
+  res.json({ ok: true, service: "aether-os", version: "1.0.0", port: PORT });
+});
+
+app.get("/api/voice/status", (_req: Request, res: Response) => {
+  const cfg = getRuntimeConfig();
+  res.json({
+    ok: true,
+    online: true,
+    groqConfigured: Boolean(cfg.groqApiKey),
+    whisperModel: cfg.whisperModel,
+    kokoroVoice: cfg.kokoroVoice,
+  });
+});
+
 app.get("/api/gateway/status", (_req: Request, res: Response) => {
   res.json({
     enabled: gatewayState.enabled,
@@ -6180,7 +6218,8 @@ async function startServer() {
   const distDir = path.resolve(desktopRoot, "dist");
   const isProd =
     process.env.NODE_ENV === "production" ||
-    process.argv.includes("--production");
+    process.argv.includes("--production") ||
+    (!process.argv.includes("--dev") && fs.existsSync(path.join(distDir, "index.html")));
 
   if (!isProd) {
     const desktopRequire = createRequire(

@@ -44,7 +44,7 @@ type OnboardingStep = "welcome" | "accessibility" | "setup" | "tour" | "done";
 // for easy iteration, while compiled/release builds fall back to
 // `checkOnboardingStatus`, which shows onboarding once per install: until the
 // completion flag (`completion.ts`) is set, whatever is already installed.
-const FORCE_ONBOARDING = import.meta.env.DEV;
+const FORCE_ONBOARDING = false;
 
 function App() {
   const { t, i18n } = useTranslation();
