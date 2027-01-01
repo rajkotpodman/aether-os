@@ -8,6 +8,7 @@
 
 pub mod action_ladder;
 pub mod browser_dom;
+pub mod hardware;
 pub mod screen_perception;
 pub mod security;
 pub mod skills;
@@ -21,6 +22,7 @@ pub use browser_dom::{
     capture_browser_dom, detect_browser_name, detect_handoff, BrowserDomSnapshot, DomElement,
     HandoffSignal,
 };
+pub use hardware::{assign_hardware_tier, detect_hardware_profile, HardwareProfile};
 pub use screen_perception::{
     capture_screen_frame, capture_uia_snapshot, CapturedFrame, DirtyRect, ScreenPerceptionConfig,
     ScreenPerceptionEngine, UiaElement, UiaSnapshot,

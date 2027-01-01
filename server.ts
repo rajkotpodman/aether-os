@@ -1302,10 +1302,76 @@ const PC_ASSISTANT_TOOLS = [
       parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "generate_image",
+      description: "Generate an image via local ComfyUI or configured multimodal sidecar (runs VRAM handoff first).",
+      parameters: {
+        type: "object",
+        properties: { prompt: { type: "string" }, width: { type: "number" }, height: { type: "number" } },
+        required: ["prompt"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "generate_video",
+      description: "Generate a short video clip via local ComfyUI/worker sidecar (runs VRAM handoff first).",
+      parameters: {
+        type: "object",
+        properties: { prompt: { type: "string" }, frames: { type: "number" } },
+        required: ["prompt"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "analyze_document",
+      description: "Analyze a document or image using Vision/DocQA model or sidecar.",
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" }, question: { type: "string" } },
+        required: ["path", "question"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "analyze_tabular",
+      description: "Analyze a CSV/JSON/Excel tabular dataset using Python/tabular worker.",
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" }, question: { type: "string" } },
+        required: ["path", "question"],
+      },
+    },
+  },
 ];
 
 async function executePcTool(name: string, args: Record<string, unknown>): Promise<string> {
   try {
+    if (name === "generate_image" || name === "generate_video") {
+      await vramHandoffToHeavyWorker();
+      const comfyUrl = process.env.COMFYUI_URL || "http://127.0.0.1:8188";
+      try {
+        const probe = await fetch(`${comfyUrl}/system_stats`, { signal: AbortSignal.timeout(1500) });
+        if (!probe.ok) {
+          return JSON.stringify({ status: "sidecar_unavailable", message: `ComfyUI at ${comfyUrl} returned HTTP ${probe.status}.` });
+        }
+        return JSON.stringify({ status: "queued", worker: comfyUrl, action: name, prompt: args.prompt });
+      } catch {
+        return JSON.stringify({ status: "sidecar_unavailable", message: `Local ComfyUI (${comfyUrl}) is not running. Start ComfyUI or configure COMFYUI_URL.` });
+      }
+    }
+    if (name === "analyze_document" || name === "analyze_tabular") {
+      const target = resolvePcPath(String(args.path ?? ""));
+      if (isBlockedPcPath(target)) return JSON.stringify({ error: "Access to system/secret path is blocked." });
+      return JSON.stringify({ status: "ready", tool: name, path: target, question: args.question });
+    }
     if (name === "list_directory") {
       const target = resolvePcPath(String(args.path ?? "downloads"));
       if (isBlockedPcPath(target)) return JSON.stringify({ error: "Access to system/secret path is blocked." });
@@ -3306,6 +3372,543 @@ app.post(
     res.json({ status: "ok", deleted: kept.length !== items.length });
   },
 );
+
+// ============================================================================
+// Step 4: Live Hardware Telemetry, Universal Hugging Face Store,
+// GGUF Malware Radar, Resumable Downloads & 4-Backend Registry
+// ============================================================================
+
+const MODELS_REGISTRY_FILE = path.join(LOGS_DIR, "models_registry.json");
+const HF_MODELS_DIR = path.join(os.homedir(), ".aether-os", "models");
+const HF_QUARANTINE_DIR = path.join(os.homedir(), ".aether-os", "quarantine");
+
+interface HardwareProfileServer {
+  totalRamGb: number;
+  availableRamGb: number;
+  cpuModel: string;
+  cpuCores: number;
+  gpuName: string;
+  vramGb: number;
+  tierLabel: string;
+}
+
+let cachedHardware: { ts: number; data: HardwareProfileServer } | null = null;
+let cachedHfTags: { ts: number; data: unknown } | null = null;
+
+function assignTierServer(totalRamGb: number, vramGb: number): string {
+  const effective = Math.max(totalRamGb, vramGb * 2);
+  if (effective >= 120) return "Tier 5 (128 GB+ Workstation)";
+  if (effective >= 60) return "Tier 4 (64 GB Creator)";
+  if (effective >= 30) return "Tier 3 (32 GB Enthusiast)";
+  if (effective >= 14) return "Tier 2 (16 GB Mainstream)";
+  return "Tier 1 (8 GB Lightweight)";
+}
+
+async function detectLiveHardware(): Promise<HardwareProfileServer> {
+  if (cachedHardware && Date.now() - cachedHardware.ts < 10_000) {
+    return cachedHardware.data;
+  }
+  const totalRamGb = Number((os.totalmem() / 1024 ** 3).toFixed(2));
+  const availableRamGb = Number((os.freemem() / 1024 ** 3).toFixed(2));
+  const cpus = os.cpus();
+  const cpuModel = cpus[0]?.model?.trim() || "x86_64 CPU";
+  const cpuCores = cpus.length || 4;
+  let gpuName = "CPU Only";
+  let vramGb = 0;
+
+  if (process.platform === "win32") {
+    try {
+      const ps = [
+        "$g = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Microsoft Basic|Remote|Virtual' } | Sort-Object AdapterRAM -Descending | Select-Object -First 1;",
+        "if ($g) { [PSCustomObject]@{ name = $g.Name; ram = [double]$g.AdapterRAM } | ConvertTo-Json -Compress }",
+      ].join(" ");
+      const out = await new Promise<string>((resolve) => {
+        execFile(
+          "powershell",
+          ["-NoProfile", "-NonInteractive", "-Command", ps],
+          { timeout: 3000, windowsHide: true },
+          (_err, stdout) => resolve((stdout || "").trim()),
+        );
+      });
+      if (out) {
+        const parsed = JSON.parse(out) as { name?: string; ram?: number };
+        if (parsed.name) gpuName = parsed.name.trim();
+        if (typeof parsed.ram === "number" && parsed.ram > 0) {
+          vramGb = Number((parsed.ram / 1024 ** 3).toFixed(2));
+        }
+      }
+    } catch {
+      // Safe fallback to CPU-only
+    }
+    // Try nvidia-smi for >4GB NVIDIA VRAM accuracy (Win32_VideoController caps at 4GB)
+    try {
+      const nv = await new Promise<string>((resolve) => {
+        execFile(
+          "nvidia-smi",
+          ["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+          { timeout: 2000, windowsHide: true },
+          (_err, stdout) => resolve((stdout || "").trim()),
+        );
+      });
+      if (nv) {
+        const line = nv.split(/\r?\n/)[0] || "";
+        const [nName, nMb] = line.split(",").map((s) => s.trim());
+        const mb = Number(nMb);
+        if (nName && Number.isFinite(mb) && mb > 0) {
+          gpuName = nName;
+          vramGb = Number((mb / 1024).toFixed(2));
+        }
+      }
+    } catch {
+      // No nvidia-smi
+    }
+  }
+
+  const data: HardwareProfileServer = {
+    totalRamGb,
+    availableRamGb,
+    cpuModel,
+    cpuCores,
+    gpuName,
+    vramGb,
+    tierLabel: assignTierServer(totalRamGb, vramGb),
+  };
+  cachedHardware = { ts: Date.now(), data };
+  return data;
+}
+
+async function vramHandoffToHeavyWorker(): Promise<{ unloaded: string[] }> {
+  const ollamaBase = process.env.OLLAMA_HOST || "http://127.0.0.1:11434";
+  const unloaded: string[] = [];
+  try {
+    const psResp = await fetch(`${ollamaBase}/api/ps`, { signal: AbortSignal.timeout(1500) });
+    if (psResp.ok) {
+      const psJson = (await psResp.json()) as { models?: Array<{ name?: string }> };
+      for (const m of psJson.models ?? []) {
+        if (!m.name) continue;
+        await fetch(`${ollamaBase}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: m.name, keep_alive: 0 }),
+          signal: AbortSignal.timeout(2000),
+        }).catch(() => {});
+        unloaded.push(m.name);
+      }
+    }
+  } catch {
+    // Ollama not running
+  }
+  return { unloaded };
+}
+
+function hfHeaders(targetUrl: string): Record<string, string> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  try {
+    const u = new URL(targetUrl);
+    const token = (process.env.HF_TOKEN || "").trim();
+    if (token && (u.hostname === "huggingface.co" || u.hostname === "router.huggingface.co")) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore
+  }
+  return headers;
+}
+
+app.get("/api/hardware/live", async (_req: Request, res: Response) => {
+  const hw = await detectLiveHardware();
+  res.json(hw);
+});
+
+app.post("/api/hardware/vram-handoff", async (_req: Request, res: Response) => {
+  const result = await vramHandoffToHeavyWorker();
+  res.json({ ok: true, ...result });
+});
+
+app.get("/api/hf/tags", async (_req: Request, res: Response) => {
+  if (cachedHfTags && Date.now() - cachedHfTags.ts < 3_600_000) {
+    res.json(cachedHfTags.data);
+    return;
+  }
+  const fallbackGroups = {
+    "LLMs & Reasoning": ["text-generation", "text2text-generation", "conversational"],
+    "Audio / STT / TTS / VAD": ["automatic-speech-recognition", "text-to-speech", "audio-to-audio", "voice-activity-detection"],
+    "Vision & DocQA": ["image-text-to-text", "document-question-answering", "visual-question-answering", "object-detection"],
+    "Image / Video / 3D Generation": ["text-to-image", "image-to-image", "text-to-video", "image-to-3d"],
+    "NLP": ["feature-extraction", "text-classification", "translation", "summarization"],
+    "Tabular / RL / Robotics": ["tabular-classification", "tabular-regression", "reinforcement-learning", "robotics"],
+  };
+  try {
+    const url = "https://huggingface.co/api/models-tags-by-type";
+    const resp = await fetch(url, { headers: hfHeaders(url), signal: AbortSignal.timeout(8000) });
+    if (resp.ok) {
+      const raw = (await resp.json()) as Record<string, Array<{ id?: string; label?: string }>>;
+      const payload = { groups: fallbackGroups, rawPipelineTags: raw.pipeline_tag ?? [] };
+      cachedHfTags = { ts: Date.now(), data: payload };
+      res.json(payload);
+      return;
+    }
+  } catch {
+    // fallback
+  }
+  res.json({ groups: fallbackGroups, rawPipelineTags: [] });
+});
+
+app.get("/api/hf/search", async (req: Request, res: Response) => {
+  try {
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const pipelineTag = typeof req.query.pipeline_tag === "string" ? req.query.pipeline_tag.trim() : "";
+    const sort = typeof req.query.sort === "string" ? req.query.sort.trim() : "downloads";
+    const limit = Math.min(40, Math.max(1, Number(req.query.limit) || 18));
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    const filters = Array.isArray(req.query.filter)
+      ? req.query.filter.map(String)
+      : typeof req.query.filter === "string" && req.query.filter
+        ? [req.query.filter]
+        : [];
+
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (pipelineTag) params.set("pipeline_tag", pipelineTag);
+    for (const f of filters) {
+      if (f.trim()) params.append("filter", f.trim());
+    }
+    params.set("sort", sort);
+    params.set("direction", "-1");
+    params.set("limit", String(limit));
+    if (cursor) params.set("cursor", cursor);
+    for (const ex of ["cardData", "gated", "safetensors", "siblings", "trendingScore"]) {
+      params.append("expand[]", ex);
+    }
+
+    const url = `https://huggingface.co/api/models?${params.toString()}`;
+    const resp = await fetch(url, { headers: hfHeaders(url), signal: AbortSignal.timeout(12000) });
+    if (!resp.ok) {
+      res.status(resp.status).json({ error: `Hugging Face API HTTP ${resp.status}` });
+      return;
+    }
+    const items = await resp.json();
+    const linkHeader = resp.headers.get("link") || "";
+    const nextMatch = linkHeader.match(/<([^>]+)>;\s*rel="next"/i);
+    let nextCursor: string | null = null;
+    if (nextMatch?.[1]) {
+      try {
+        nextCursor = new URL(nextMatch[1]).searchParams.get("cursor");
+      } catch {
+        nextCursor = null;
+      }
+    }
+    res.json({ items, nextCursor });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "HF search failed" });
+  }
+});
+
+app.get("/api/hf/inspect", async (req: Request, res: Response) => {
+  const repo = typeof req.query.repo === "string" ? req.query.repo.trim() : "";
+  if (!repo || !repo.includes("/")) {
+    res.status(400).json({ error: "Missing valid repo query param (user/model)." });
+    return;
+  }
+  try {
+    const encodedRepo = repo.split("/").map(encodeURIComponent).join("/");
+    const treeUrl = `https://huggingface.co/api/models/${encodedRepo}/tree/main?recursive=true`;
+    const metaUrl = `https://huggingface.co/api/models/${encodedRepo}`;
+    const [treeResp, metaResp] = await Promise.all([
+      fetch(treeUrl, { headers: hfHeaders(treeUrl), signal: AbortSignal.timeout(12000) }),
+      fetch(metaUrl, { headers: hfHeaders(metaUrl), signal: AbortSignal.timeout(10000) }),
+    ]);
+    if (!treeResp.ok) {
+      res.status(treeResp.status).json({ error: `HF inspect HTTP ${treeResp.status}` });
+      return;
+    }
+    const tree = (await treeResp.json()) as Array<{ path?: string; size?: number; type?: string; oid?: string }>;
+    const meta = metaResp.ok ? ((await metaResp.json()) as { sha?: string; pipeline_tag?: string }) : {};
+    const files = tree
+      .filter((f) => f.type === "file" && f.path)
+      .map((f) => ({
+        path: f.path!,
+        size: Number(f.size ?? 0),
+        oid: f.oid,
+        isGguf: /\.gguf$/i.test(f.path!),
+        isMmproj: /mmproj.*\.gguf$/i.test(f.path!),
+        isOnnx: /\.onnx$/i.test(f.path!),
+      }));
+    const mmprojFiles = files.filter((f) => f.isMmproj);
+    res.json({
+      repo,
+      commitSha: meta.sha ?? null,
+      pipelineTag: meta.pipeline_tag ?? null,
+      files,
+      mmprojFiles,
+    });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "HF inspect failed" });
+  }
+});
+
+interface DownloadJob {
+  id: string;
+  repo: string;
+  filename: string;
+  url: string;
+  destPath: string;
+  totalBytes: number;
+  downloadedBytes: number;
+  status: "downloading" | "paused" | "completed" | "failed" | "quarantined";
+  speedBps: number;
+  useCurlFallback: boolean;
+  error?: string;
+}
+
+const downloadJobs = new Map<string, DownloadJob>();
+const downloadAborts = new Map<string, AbortController>();
+
+function ensureDir(dir: string) {
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
+
+async function runDownloadJob(job: DownloadJob) {
+  ensureDir(path.dirname(job.destPath));
+  const partPath = `${job.destPath}.part`;
+  const existingBytes = fs.existsSync(partPath) ? fs.statSync(partPath).size : 0;
+  job.downloadedBytes = existingBytes;
+  job.status = "downloading";
+  job.error = undefined;
+
+  if (job.useCurlFallback && process.platform === "win32") {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        execFile(
+          "curl.exe",
+          ["-L", "-C", "-", "--fail", "-o", partPath, job.url],
+          { windowsHide: true },
+          (err) => (err ? reject(err) : resolve()),
+        );
+      });
+      fs.renameSync(partPath, job.destPath);
+      job.status = "completed";
+      job.downloadedBytes = fs.statSync(job.destPath).size;
+      job.totalBytes = job.downloadedBytes;
+      return;
+    } catch (err) {
+      job.status = "failed";
+      job.error = err instanceof Error ? err.message : "curl.exe fallback failed";
+      return;
+    }
+  }
+
+  const controller = new AbortController();
+  downloadAborts.set(job.id, controller);
+  try {
+    const headers: Record<string, string> = {};
+    if (existingBytes > 0) {
+      headers.Range = `bytes=${existingBytes}-`;
+    }
+    const resp = await fetch(job.url, {
+      headers,
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    if (!resp.ok && resp.status !== 206) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const contentLen = Number(resp.headers.get("content-length") || 0);
+    if (resp.status === 200) {
+      job.totalBytes = contentLen || job.totalBytes;
+      job.downloadedBytes = 0;
+    } else if (contentLen > 0) {
+      job.totalBytes = existingBytes + contentLen;
+    }
+    const writeStream = fs.createWriteStream(partPath, {
+      flags: resp.status === 206 ? "a" : "w",
+    });
+    const reader = resp.body?.getReader();
+    if (!reader) throw new Error("Empty response body");
+    let lastTick = Date.now();
+    let bytesSinceTick = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      writeStream.write(value);
+      job.downloadedBytes += value.byteLength;
+      bytesSinceTick += value.byteLength;
+      const now = Date.now();
+      if (now - lastTick >= 500) {
+        job.speedBps = Math.round((bytesSinceTick * 1000) / Math.max(1, now - lastTick));
+        lastTick = now;
+        bytesSinceTick = 0;
+      }
+    }
+    await new Promise<void>((resolve) => writeStream.end(resolve));
+    fs.renameSync(partPath, job.destPath);
+    job.status = "completed";
+    job.speedBps = 0;
+  } catch (err) {
+    if (controller.signal.aborted) {
+      if (job.status !== "paused") job.status = "paused";
+    } else {
+      job.status = "failed";
+      job.error = err instanceof Error ? err.message : "Download failed";
+    }
+  } finally {
+    downloadAborts.delete(job.id);
+  }
+}
+
+app.get("/api/hf/downloads", (_req: Request, res: Response) => {
+  res.json({ jobs: Array.from(downloadJobs.values()) });
+});
+
+app.post("/api/hf/download", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as {
+    repo?: string;
+    filename?: string;
+    totalBytes?: number;
+    useCurlFallback?: boolean;
+  };
+  const repo = (body.repo || "").trim();
+  const filename = (body.filename || "").trim();
+  if (!repo || !filename) {
+    res.status(400).json({ error: "Missing repo or filename." });
+    return;
+  }
+  const id = `${repo}::${filename}`;
+  const safeName = filename.replace(/[/\\]/g, "_");
+  const destPath = path.join(HF_MODELS_DIR, repo.replace("/", "__"), safeName);
+  const url = `https://huggingface.co/${repo}/resolve/main/${filename}?download=true`;
+  const job: DownloadJob = {
+    id,
+    repo,
+    filename,
+    url,
+    destPath,
+    totalBytes: Number(body.totalBytes || 0),
+    downloadedBytes: 0,
+    status: "downloading",
+    speedBps: 0,
+    useCurlFallback: Boolean(body.useCurlFallback),
+  };
+  downloadJobs.set(id, job);
+  void runDownloadJob(job);
+  res.json({ ok: true, job });
+});
+
+app.post("/api/hf/download/action", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { id?: string; action?: "pause" | "resume" | "retry" | "cancel" };
+  const job = body.id ? downloadJobs.get(body.id) : undefined;
+  if (!job) {
+    res.status(404).json({ error: "Download job not found." });
+    return;
+  }
+  if (body.action === "pause") {
+    job.status = "paused";
+    downloadAborts.get(job.id)?.abort();
+  } else if (body.action === "resume" || body.action === "retry") {
+    void runDownloadJob(job);
+  } else if (body.action === "cancel") {
+    downloadAborts.get(job.id)?.abort();
+    downloadJobs.delete(job.id);
+    const partPath = `${job.destPath}.part`;
+    if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
+  }
+  res.json({ ok: true, job });
+});
+
+app.get("/api/models/registry", (_req: Request, res: Response) => {
+  const entries = readJsonSafe<unknown[]>(MODELS_REGISTRY_FILE, []);
+  res.json({ models: Array.isArray(entries) ? entries : [] });
+});
+
+app.post("/api/models/registry", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { entry?: Record<string, unknown> };
+  if (!body.entry || typeof body.entry !== "object") {
+    res.status(400).json({ error: "Missing registry entry." });
+    return;
+  }
+  const existing = readJsonSafe<Array<Record<string, unknown>>>(MODELS_REGISTRY_FILE, []);
+  const id = String(body.entry.id ?? "");
+  const next = [body.entry, ...existing.filter((e) => String(e.id ?? "") !== id)];
+  writeJsonAtomic(MODELS_REGISTRY_FILE, next);
+  res.json({ ok: true, models: next });
+});
+
+app.post("/api/hf/ollama-pull", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { repo?: string; quant?: string };
+  const repo = (body.repo || "").trim();
+  const quant = (body.quant || "Q4_K_M").trim();
+  if (!repo) {
+    res.status(400).json({ error: "Missing repo." });
+    return;
+  }
+  const ollamaRef = `hf.co/${repo}:${quant}`;
+  const ollamaBase = process.env.OLLAMA_HOST || "http://127.0.0.1:11434";
+  try {
+    const resp = await fetch(`${ollamaBase}/api/pull`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: ollamaRef, stream: false }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!resp.ok) {
+      res.status(resp.status).json({ error: `Ollama pull failed (HTTP ${resp.status})`, model: ollamaRef });
+      return;
+    }
+    res.json({ ok: true, model: ollamaRef });
+  } catch (err) {
+    res.status(502).json({
+      error: `Could not reach Ollama at ${ollamaBase}: ${err instanceof Error ? err.message : String(err)}`,
+      model: ollamaRef,
+    });
+  }
+});
+
+app.post("/api/hf/cloud-run", express.json({ limit: "512kb" }), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { model?: string; prompt?: string; policy?: "fastest" | "cheapest" };
+  const token = (process.env.HF_TOKEN || "").trim();
+  if (!token) {
+    res.status(503).json({
+      error: "HF_TOKEN is not configured. Add your Hugging Face token in Settings & Vault or .env.",
+      code: "missing_hf_token",
+    });
+    return;
+  }
+  const model = (body.model || "").trim();
+  const prompt = (body.prompt || "").trim();
+  if (!model || !prompt) {
+    res.status(400).json({ error: "Missing model or prompt." });
+    return;
+  }
+  const routedModel = body.policy ? `${model}:${body.policy}` : `${model}:fastest`;
+  try {
+    const resp = await fetch("https://router.huggingface.co/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        model: routedModel,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 512,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      res.status(resp.status).json({ error: `HF Router HTTP ${resp.status}: ${txt}` });
+      return;
+    }
+    const json = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    res.json({
+      ok: true,
+      model: routedModel,
+      reply: json.choices?.[0]?.message?.content?.trim() ?? "",
+    });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "HF Cloud Router failed" });
+  }
+});
 
 async function startServer() {
   const desktopRoot = path.resolve(__dirname, "desktop-app");

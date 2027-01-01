@@ -11,6 +11,7 @@ import {
 } from "@/components/shell/navigation";
 import { useModelSlots } from "@/components/shell/useModelSlots";
 import { MODEL_TABS } from "./models/ModelTabs";
+import { HuggingFaceStore } from "./models/HuggingFaceStore";
 import { USED_BY_KEYS } from "./models/usedBy";
 import { RetiredSelectionPrompt } from "@/components/settings/models/RetiredSelectionPrompt";
 
@@ -45,6 +46,7 @@ export const ModelsPage: React.FC = () => {
   const slots = useModelSlots();
   const tab: ModelSlot = modelSlot ?? "stt";
   const [visited, setVisited] = useState<ModelSlot[]>([tab]);
+  const [hubView, setHubView] = useState<"hf" | "slots">("hf");
   const topRef = useRef<HTMLDivElement>(null);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
 
@@ -65,63 +67,81 @@ export const ModelsPage: React.FC = () => {
       <PageHeader
         title="Model Hub"
         description={t("modelsHub.privacyNote")}
-      />
-
-      <div className="spatial-glass mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
-        <div>
-          <div className="text-xs font-semibold text-ink">
-            Hugging Face Store & Local Model Importer
-          </div>
-          <div className="text-[11px] text-muted">
-            Resumable &gt;100 MB downloads and local GGUF/ONNX file import are active below. Live Hugging Face Store search &amp; 1-click pull arrives in Step 4.
-          </div>
-        </div>
-        <span className="rounded-full border border-accent/30 bg-accent/12 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent">
-          HF Store · Step 4 Ready
-        </span>
-      </div>
-
-      <Tabs
-        label={t("nav.models")}
-        value={tab}
-        onChange={setModelTab}
-        items={MODEL_SLOTS.map((slot) => ({
-          id: slot,
-          label: t(`modelsHub.slots.${slot}.name`),
-          badge:
-            slots[slot].active && !slots[slot].ready ? (
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-warning"
-                aria-label={t("modelsHub.needsSetup")}
-              />
-            ) : undefined,
-        }))}
-      />
-
-      <div className="mt-6">
-        {visited.map((slot) => {
-          const Content = MODEL_TABS[slot];
-          const active = slot === tab;
-          return (
-            <div
-              key={slot}
-              role="tabpanel"
-              hidden={!active}
-              className={active ? "tab-reveal" : undefined}
+        actions={
+          <div className="flex items-center gap-1 rounded-xl border border-hairline bg-surface-muted p-1">
+            <button
+              type="button"
+              onClick={() => setHubView("hf")}
+              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                hubView === "hf"
+                  ? "bg-surface text-ink shadow-sm"
+                  : "text-muted hover:text-ink"
+              }`}
             >
-              <div className="mb-6">
-                <UsedByTip slot={slot} />
-              </div>
-              {slot === "stt" && (
-                <RetiredSelectionPrompt placement="models" className="mb-6" />
-              )}
-              <Freeze freeze={!active}>
-                <Content />
-              </Freeze>
-            </div>
-          );
-        })}
-      </div>
+              Hugging Face Store
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubView("slots")}
+              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                hubView === "slots"
+                  ? "bg-surface text-ink shadow-sm"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              Pipeline Slots (4)
+            </button>
+          </div>
+        }
+      />
+
+      {hubView === "hf" ? (
+        <HuggingFaceStore />
+      ) : (
+        <>
+          <Tabs
+            label={t("nav.models")}
+            value={tab}
+            onChange={setModelTab}
+            items={MODEL_SLOTS.map((slot) => ({
+              id: slot,
+              label: t(`modelsHub.slots.${slot}.name`),
+              badge:
+                slots[slot].active && !slots[slot].ready ? (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-warning"
+                    aria-label={t("modelsHub.needsSetup")}
+                  />
+                ) : undefined,
+            }))}
+          />
+
+          <div className="mt-6">
+            {visited.map((slot) => {
+              const Content = MODEL_TABS[slot];
+              const active = slot === tab;
+              return (
+                <div
+                  key={slot}
+                  role="tabpanel"
+                  hidden={!active}
+                  className={active ? "tab-reveal" : undefined}
+                >
+                  <div className="mb-6">
+                    <UsedByTip slot={slot} />
+                  </div>
+                  {slot === "stt" && (
+                    <RetiredSelectionPrompt placement="models" className="mb-6" />
+                  )}
+                  <Freeze freeze={!active}>
+                    <Content />
+                  </Freeze>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </Page>
   );
 };

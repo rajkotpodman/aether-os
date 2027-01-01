@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   Command,
+  Cpu,
   Eye,
   EyeOff,
   Moon,
@@ -15,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { isRealTauri } from "@/lib/runtime";
 import { loadAvatarPrefs, saveAvatarPrefs } from "@/lib/avatarState";
+import type { HardwareProfile } from "@/lib/hardwareFit";
 import {
   loadLiveTalkPrefs,
   saveLiveTalkPrefs,
@@ -55,6 +57,27 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
   const [langLock, setLangLock] = useState<LanguageLock>(
     () => loadLiveTalkPrefs().languageLock,
   );
+  const [hw, setHw] = useState<HardwareProfile | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadHw = async () => {
+      try {
+        const r = await fetch("/api/hardware/live");
+        if (r.ok && active) {
+          setHw((await r.json()) as HardwareProfile);
+        }
+      } catch {
+        // ignore if offline
+      }
+    };
+    void loadHw();
+    const id = window.setInterval(() => void loadHw(), 15000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     const onPrefs = (ev: Event) => {
@@ -244,6 +267,22 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
           <span className="opacity-40">·</span>
           <span className="truncate max-w-[100px]">{voiceName}</span>
         </div>
+
+        {hw && (
+          <div
+            title={`${hw.tierLabel} · ${hw.cpuModel} · ${hw.gpuName}`}
+            className="hidden items-center gap-1.5 rounded-full border border-hairline bg-surface/60 px-2.5 py-1 text-[11px] text-muted xl:flex"
+          >
+            <Cpu className="h-3 w-3 text-accent" />
+            <span className="font-mono text-ink">
+              {Math.round(hw.totalRamGb)}G RAM
+            </span>
+            <span className="opacity-40">·</span>
+            <span className="font-mono">
+              {hw.vramGb > 0 ? `${hw.vramGb}G VRAM` : "CPU"}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Right: Quick Command Palette, Language Lock, Theme, Stealth, Avatar, Emergency Stop */}
