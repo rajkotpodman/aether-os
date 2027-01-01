@@ -147,6 +147,14 @@ test("Wake Word matcher catches jignesh phonetic variants and one-breath command
   assert.equal(oneBreath.matched, true);
   assert.equal(oneBreath.remainderCommand, "check my downloads");
 
+  // Dynamic wake words
+  assert.equal(matchWakeWord("hello open notepad", "hello").matched, true);
+  assert.equal(matchWakeWord("hello open notepad", "hello").remainderCommand, "open notepad");
+  assert.equal(matchWakeWord("hey aether what time is it", "aether").matched, true);
+  assert.equal(matchWakeWord("computer run build", "computer").matched, true);
+  assert.equal(matchWakeWord("jarvis check status", "jarvis").matched, true);
+  assert.equal(matchWakeWord("jarvis", "jarvis").matched, true);
+
   assert.equal(matchWakeWord("hello weather", "jignesh").matched, false);
 });
 

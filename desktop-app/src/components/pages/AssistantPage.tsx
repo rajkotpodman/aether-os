@@ -261,8 +261,10 @@ export const AssistantPage: React.FC = () => {
   const [interimText, setInterimText] = useState("");
   const [overAndOutBanner, setOverAndOutBanner] = useState<string | null>(null);
   const [wakeLiveStatus, setWakeLiveStatus] = useState<
-    "listening" | "needs_gesture" | "paused" | "off"
+    "listening_web_speech" | "listening_groq_vad" | "needs_gesture" | "paused" | "error" | "off"
   >("off");
+  const [wakeMicLevel, setWakeMicLevel] = useState(0);
+  const [wakeErrorMsg, setWakeErrorMsg] = useState<string | null>(null);
   const [wakeLastHeard, setWakeLastHeard] = useState<string | null>(null);
   const wakeLastHeardTimerRef = useRef<number | null>(null);
 
@@ -1927,11 +1929,24 @@ export const AssistantPage: React.FC = () => {
     const onWakeStatus = (ev: Event) => {
       const detail = (
         ev as CustomEvent<{
-          status?: "listening" | "needs_gesture" | "paused" | "off";
+          status?: "listening_web_speech" | "listening_groq_vad" | "needs_gesture" | "paused" | "error" | "off";
           lastHeard?: string;
+          level?: number;
+          errorMsg?: string;
         }>
       ).detail;
-      if (detail?.status) setWakeLiveStatus(detail.status);
+      if (detail?.status) {
+        setWakeLiveStatus(detail.status);
+        if (detail.status !== "error" && detail.status !== "needs_gesture") {
+          setWakeErrorMsg(null);
+        }
+      }
+      if (typeof detail?.level === "number") {
+        setWakeMicLevel(detail.level);
+      }
+      if (detail?.errorMsg) {
+        setWakeErrorMsg(detail.errorMsg);
+      }
       if (detail?.lastHeard) {
         setWakeLastHeard(detail.lastHeard);
         if (wakeLastHeardTimerRef.current !== null) {
@@ -1940,7 +1955,7 @@ export const AssistantPage: React.FC = () => {
         wakeLastHeardTimerRef.current = window.setTimeout(() => {
           setWakeLastHeard(null);
           wakeLastHeardTimerRef.current = null;
-        }, 3000);
+        }, 5000);
       }
     };
     window.addEventListener("aether:live-talk-prefs", onPrefs);
@@ -2744,10 +2759,19 @@ export const AssistantPage: React.FC = () => {
                 </label>
                 <input
                   type="text"
+                  data-testid="wake-word-input"
                   value={voicePrefs.wakeWordModel}
-                  onChange={(e) =>
-                    setVoicePrefs((prev) => ({ ...prev, wakeWordModel: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setVoicePrefs((prev) => ({ ...prev, wakeWordModel: val }));
+                    if (val.trim()) {
+                      window.dispatchEvent(
+                        new CustomEvent("speakoflow:wake-prefs-updated", {
+                          detail: { wakeWordModel: val.trim() },
+                        }),
+                      );
+                    }
+                  }}
                   onBlur={(e) => {
                     const cleaned = e.target.value.trim() || "milkyway";
                     void updateVoicePrefs({ wakeWordModel: cleaned });
@@ -2763,42 +2787,77 @@ export const AssistantPage: React.FC = () => {
                 />
                 {voicePrefs.wakeWordEnabled && (
                   <div className="inline-flex flex-wrap items-center gap-1.5">
-                    {wakeLiveStatus === "needs_gesture" ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          window.dispatchEvent(new CustomEvent("aether:arm-wake-word"))
-                        }
-                        className="cursor-pointer rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-400 hover:bg-amber-500/25"
-                      >
-                        Click to Arm Wake Word
-                      </button>
-                    ) : (
+                    {/* Live Mic Level Bar */}
+                    <div
+                      data-testid="wake-mic-level"
+                      title={`Wake mic input level: ${wakeMicLevel}%`}
+                      className="flex h-2 w-14 overflow-hidden rounded-full border border-hairline bg-canvas"
+                    >
+                      <div
+                        className="h-full bg-emerald-400 transition-all duration-100"
+                        style={{ width: `${Math.max(4, wakeMicLevel)}%` }}
+                      />
+                    </div>
+
+                    {/* Exact State Pill */}
+                    <span
+                      data-testid="wake-status-pill"
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        wakeLiveStatus === "listening_web_speech" ||
+                        wakeLiveStatus === "listening_groq_vad"
+                          ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
+                          : wakeLiveStatus === "error"
+                            ? "border-rose-500/40 bg-rose-500/15 text-rose-400"
+                            : wakeLiveStatus === "needs_gesture"
+                              ? "border-amber-500/40 bg-amber-500/15 text-amber-400"
+                              : "border-hairline bg-surface text-muted"
+                      }`}
+                    >
                       <span
-                        data-testid="wake-status-pill"
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                          wakeLiveStatus === "listening"
-                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
-                            : "border-hairline bg-surface text-muted"
+                        className={`inline-block h-1.5 w-1.5 rounded-full ${
+                          wakeLiveStatus === "listening_web_speech" ||
+                          wakeLiveStatus === "listening_groq_vad"
+                            ? "bg-emerald-400 animate-pulse"
+                            : wakeLiveStatus === "error"
+                              ? "bg-rose-400"
+                              : wakeLiveStatus === "needs_gesture"
+                                ? "bg-amber-400"
+                                : "bg-muted"
                         }`}
-                      >
-                        <span
-                          className={`inline-block h-1.5 w-1.5 rounded-full ${
-                            wakeLiveStatus === "listening"
-                              ? "bg-emerald-400 animate-pulse"
-                              : "bg-muted"
-                          }`}
-                        />
-                        {wakeLiveStatus === "listening"
-                          ? "Wake: Listening…"
+                      />
+                      {wakeLiveStatus === "listening_web_speech"
+                        ? "Listening (Web Speech)"
+                        : wakeLiveStatus === "listening_groq_vad"
+                          ? "Listening (Groq VAD)"
                           : wakeLiveStatus === "paused"
-                            ? "Wake: Paused (Live Talk)"
-                            : "Wake: Standby"}
-                      </span>
-                    )}
+                            ? "Paused (Live Talk Active)"
+                            : wakeLiveStatus === "needs_gesture"
+                              ? "Click to Arm"
+                              : wakeLiveStatus === "error"
+                                ? `Mic Error: ${wakeErrorMsg || "Unavailable"}`
+                                : "Wake: Standby"}
+                    </span>
+
+                    {/* Arm / Restart button */}
+                    <button
+                      type="button"
+                      data-testid="wake-arm-btn"
+                      onClick={() =>
+                        window.dispatchEvent(new CustomEvent("aether:arm-wake-word"))
+                      }
+                      className="cursor-pointer rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-accent/50 hover:text-accent"
+                      title="Reset and restart Wake Word microphone listener"
+                    >
+                      Arm / Restart
+                    </button>
+
+                    {/* Live Heard text */}
                     {wakeLastHeard && (
-                      <span className="max-w-[200px] truncate rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] text-muted">
-                        Last heard: "{wakeLastHeard}"
+                      <span
+                        data-testid="wake-last-heard"
+                        className="max-w-[220px] truncate rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] text-muted"
+                      >
+                        Heard: "{wakeLastHeard}"
                       </span>
                     )}
                   </div>
