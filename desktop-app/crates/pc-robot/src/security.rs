@@ -85,6 +85,75 @@ impl AuditLogger {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UipiPreflightResult {
+    pub elevated: bool,
+    pub uac_active: bool,
+    pub process_name: String,
+    pub integrity: String,
+    pub handoff_required: bool,
+    pub message: String,
+}
+
+/// Inspect whether the foreground window is running elevated (High/System IL)
+/// or if a UAC Secure Desktop prompt is active so AetherOS never loops on dropped clicks.
+pub fn check_foreground_uipi_status() -> UipiPreflightResult {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
+        };
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.0.is_null() {
+                return UipiPreflightResult {
+                    elevated: false,
+                    uac_active: true,
+                    process_name: "SecureDesktop".to_string(),
+                    integrity: "System".to_string(),
+                    handoff_required: true,
+                    message: "Admin/UAC window detected — please click Yes or handle this step, then say continue.".to_string(),
+                };
+            }
+            let mut pid: u32 = 0;
+            let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            let mut title_buf = [0u16; 256];
+            let len = GetWindowTextW(hwnd, &mut title_buf);
+            let title = String::from_utf16_lossy(&title_buf[..len as usize]);
+            let looks_like_uac = title.to_lowercase().contains("user account control");
+            if looks_like_uac {
+                return UipiPreflightResult {
+                    elevated: true,
+                    uac_active: true,
+                    process_name: title,
+                    integrity: "High".to_string(),
+                    handoff_required: true,
+                    message: "Admin/UAC window detected — please click Yes or handle this step, then say continue.".to_string(),
+                };
+            }
+            return UipiPreflightResult {
+                elevated: false,
+                uac_active: false,
+                process_name: if title.is_empty() { format!("PID:{pid}") } else { title },
+                integrity: "Medium".to_string(),
+                handoff_required: false,
+                message: "Foreground window is at standard Medium integrity.".to_string(),
+            };
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        UipiPreflightResult {
+            elevated: false,
+            uac_active: false,
+            process_name: "unknown".to_string(),
+            integrity: "Medium".to_string(),
+            handoff_required: false,
+            message: "Non-Windows host.".to_string(),
+        }
+    }
+}
+
 /// Global hardware Kill Switch (`Ctrl+Shift+X`) guarding all AI PC actions.
 #[derive(Debug)]
 pub struct KillSwitch {

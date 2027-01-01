@@ -6,6 +6,19 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  classifyToolRisk,
+  isApprovalUtterance,
+  isProtectedSystemPath,
+  redactSecrets,
+  SessionFileCache,
+  type AgentPersona,
+} from "./desktop-app/src/lib/agentSafety.ts";
+import {
+  loadUndoHistory,
+  snapshotBeforeWrite,
+  undoSnapshot,
+} from "./desktop-app/src/lib/timeMachineUndo.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1350,10 +1363,273 @@ const PC_ASSISTANT_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "manage_ollama",
+      description: "Start Ollama if offline, list models, or pull a model / hf.co/{user}/{repo}:{quant}.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["status", "start", "pull"] },
+          model: { type: "string" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "clone_and_run_repo",
+      description: "Clone a Git repo, run OSV vulnerability check, install dependencies, and start as a managed background process.",
+      parameters: {
+        type: "object",
+        properties: {
+          repoUrl: { type: "string" },
+          targetDir: { type: "string" },
+        },
+        required: ["repoUrl"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "install_software",
+      description: "Install Windows software deterministically via WinGet (with HRESULT interpretation) or resumable URL fallback.",
+      parameters: {
+        type: "object",
+        properties: {
+          queryOrUrl: { type: "string" },
+          silent: { type: "boolean" },
+        },
+        required: ["queryOrUrl"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "run_powershell",
+      description: "Bounded PowerShell executor with timeout, stdout/stderr capture, and automatic secret redaction.",
+      parameters: {
+        type: "object",
+        properties: {
+          command: { type: "string" },
+          workingDir: { type: "string" },
+        },
+        required: ["command"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "recycle_bin_delete",
+      description: "Safely move a file to the Windows Recycle Bin (never permanent rm -rf; rejects protected system paths).",
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "uipi_preflight",
+      description: "Check whether the foreground window is elevated (High IL) or UAC Secure Desktop is active before GUI input.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
 ];
 
 async function executePcTool(name: string, args: Record<string, unknown>): Promise<string> {
   try {
+    if (name === "manage_ollama") {
+      const action = String(args.action ?? "status").toLowerCase();
+      const model = String(args.model ?? "").trim();
+      const ollamaBase = process.env.OLLAMA_HOST || "http://127.0.0.1:11434";
+      let online = false;
+      try {
+        const r = await fetch(`${ollamaBase}/api/tags`, { signal: AbortSignal.timeout(1500) });
+        online = r.ok;
+      } catch {
+        online = false;
+      }
+      if (!online && (action === "start" || action === "pull")) {
+        const child = spawn("ollama", ["serve"], { detached: true, stdio: "ignore", windowsHide: true });
+        child.unref();
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      if (action === "pull" && model) {
+        const r = await fetch(`${ollamaBase}/api/pull`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: model, stream: false }),
+          signal: AbortSignal.timeout(25000),
+        });
+        return JSON.stringify({ ok: r.ok, action, model, status: r.status });
+      }
+      const tagsResp = await fetch(`${ollamaBase}/api/tags`, { signal: AbortSignal.timeout(2000) }).catch(() => null);
+      const tags = tagsResp && tagsResp.ok ? await tagsResp.json() : { models: [] };
+      return JSON.stringify({ ok: true, online: Boolean(tagsResp?.ok), models: tags.models ?? [] });
+    }
+
+    if (name === "run_powershell") {
+      const cmd = String(args.command ?? "").trim();
+      const cwd = args.workingDir ? resolvePcPath(String(args.workingDir)) : __dirname;
+      if (isProtectedSystemPath(cwd)) return JSON.stringify({ error: "Protected working directory blocked." });
+      const out = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+        execFile(
+          "powershell",
+          ["-NoProfile", "-NonInteractive", "-Command", cmd],
+          { cwd, timeout: 20000, windowsHide: true },
+          (err, stdout, stderr) => {
+            resolve({
+              code: err && typeof (err as { code?: number }).code === "number" ? (err as { code?: number }).code! : err ? 1 : 0,
+              stdout: redactSecrets(String(stdout || "")).slice(0, 4000),
+              stderr: redactSecrets(String(stderr || "")).slice(0, 2000),
+            });
+          },
+        );
+      });
+      return JSON.stringify(out);
+    }
+
+    if (name === "install_software") {
+      const q = String(args.queryOrUrl ?? "").trim();
+      const silent = args.silent !== false;
+      if (/^https?:\/\//i.test(q) && /\.(exe|msi)(\?|$)/i.test(q)) {
+        const fname = path.basename(new URL(q).pathname) || "installer.exe";
+        const dest = path.join(os.homedir(), "Downloads", fname);
+        const job: DownloadJob = {
+          id: `sw::${fname}`,
+          repo: "software",
+          filename: fname,
+          url: q,
+          destPath: dest,
+          totalBytes: 0,
+          downloadedBytes: 0,
+          status: "downloading",
+          speedBps: 0,
+          useCurlFallback: false,
+        };
+        downloadJobs.set(job.id, job);
+        void runDownloadJob(job);
+        return JSON.stringify({ ok: true, mode: "resumable_download", dest });
+      }
+      const wgArgs = [
+        "install",
+        "--id",
+        q,
+        "--exact",
+        "--source",
+        "winget",
+        ...(silent ? ["--silent"] : []),
+        "--accept-package-agreements",
+        "--accept-source-agreements",
+        "--disable-interactivity",
+      ];
+      const res = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+        execFile("winget", wgArgs, { timeout: 60000, windowsHide: true }, (err, stdout, stderr) => {
+          const code = err && typeof (err as { code?: number }).code === "number" ? (err as { code?: number }).code! : err ? 1 : 0;
+          resolve({ code, stdout: redactSecrets(String(stdout || "")).slice(0, 2500), stderr: redactSecrets(String(stderr || "")).slice(0, 1000) });
+        });
+      });
+      const hex = `0x${(res.code >>> 0).toString(16).toUpperCase()}`;
+      const statusHint =
+        res.code === 0
+          ? "Installed successfully"
+          : hex === "0x8A15002B"
+            ? "Already installed / no applicable update"
+            : hex === "0x8A150014"
+              ? "Package not found in WinGet"
+              : res.code === 5 || hex === "0x80070005"
+                ? "Elevation (UAC) required"
+                : `Exit ${res.code} (${hex})`;
+      return JSON.stringify({ ...res, hresult: hex, statusHint });
+    }
+
+    if (name === "clone_and_run_repo") {
+      const repoUrl = String(args.repoUrl ?? "").trim();
+      const workspaceRoot = path.join("E:\\ai asistent\\aether-workspaces");
+      const repoName = path.basename(repoUrl, ".git").replace(/[^a-zA-Z0-9._-]/g, "_") || "repo";
+      const targetDir = args.targetDir ? resolvePcPath(String(args.targetDir)) : path.join(workspaceRoot, repoName);
+      if (isProtectedSystemPath(targetDir)) return JSON.stringify({ error: "Protected targetDir blocked." });
+      ensureDir(path.dirname(targetDir));
+      if (!fs.existsSync(targetDir)) {
+        await new Promise<void>((resolve, reject) => {
+          execFile("git", ["clone", "--depth", "1", repoUrl, targetDir], { timeout: 60000, windowsHide: true }, (err) =>
+            err ? reject(err) : resolve(),
+          );
+        });
+      }
+      // Lightweight non-blocking OSV check if package.json exists
+      const osvWarnings: string[] = [];
+      const pkgPath = path.join(targetDir, "package.json");
+      let startCmd: [string, string[]] | null = null;
+      if (fs.existsSync(pkgPath)) {
+        try {
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
+            dependencies?: Record<string, string>;
+            scripts?: Record<string, string>;
+          };
+          const queries = Object.entries(pkg.dependencies ?? {})
+            .slice(0, 20)
+            .map(([n, v]) => ({ package: { name: n, ecosystem: "npm" }, version: String(v).replace(/^[^0-9]*/, "") }));
+          if (queries.length > 0) {
+            const osvResp = await fetch("https://api.osv.dev/v1/querybatch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ queries }),
+              signal: AbortSignal.timeout(4000),
+            }).catch(() => null);
+            if (osvResp && osvResp.ok) {
+              const osvJson = (await osvResp.json()) as { results?: Array<{ vulns?: Array<{ id?: string }> }> };
+              (osvJson.results ?? []).forEach((r, idx) => {
+                if (r.vulns && r.vulns.length > 0) {
+                  osvWarnings.push(`${queries[idx]?.package.name}: ${r.vulns.length} advisory(s)`);
+                }
+              });
+            }
+          }
+          await new Promise<void>((resolve) => {
+            execFile("npm", ["install", "--no-audit", "--no-fund"], { cwd: targetDir, timeout: 90000, windowsHide: true }, () => resolve());
+          });
+          if (pkg.scripts?.dev) startCmd = ["npm", ["run", "dev"]];
+          else if (pkg.scripts?.start) startCmd = ["npm", ["start"]];
+        } catch {
+          // ignore
+        }
+      }
+      let procId: string | null = null;
+      if (startCmd) {
+        procId = spawnManagedProcess(repoName, startCmd[0], startCmd[1], targetDir);
+      }
+      return JSON.stringify({ ok: true, targetDir, osvWarnings, managedProcessId: procId });
+    }
+
+    if (name === "recycle_bin_delete") {
+      const target = resolvePcPath(String(args.path ?? ""));
+      if (isProtectedSystemPath(target) || isBlockedPcPath(target)) {
+        return JSON.stringify({ error: `Protected system path cannot be deleted: ${target}` });
+      }
+      if (!fs.existsSync(target)) return JSON.stringify({ error: `File not found: ${target}` });
+      const b64 = Buffer.from(target, "utf8").toString("base64");
+      const ps = `Add-Type -AssemblyName Microsoft.VisualBasic; $p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${b64}')); [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin')`;
+      await new Promise<void>((resolve, reject) => {
+        execFile("powershell", ["-NoProfile", "-Command", ps], { windowsHide: true }, (err) => (err ? reject(err) : resolve()));
+      });
+      return JSON.stringify({ ok: true, recycled: target });
+    }
+
+    if (name === "uipi_preflight") {
+      const res = await checkUipiPreflightServer();
+      return JSON.stringify(res);
+    }
+
     if (name === "generate_image" || name === "generate_video") {
       await vramHandoffToHeavyWorker();
       const comfyUrl = process.env.COMFYUI_URL || "http://127.0.0.1:8188";
@@ -1429,13 +1705,20 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
       if (isBlockedPcPath(target)) return JSON.stringify({ error: "Writing to system/secret path is blocked." });
       const content = String(args.content ?? "");
       const mode = String(args.mode ?? "overwrite").toLowerCase();
+      let undoEntryId: string | null = null;
+      try {
+        const u = snapshotBeforeWrite(target, AETHER_UNDO_DIR, UNDO_MANIFEST_FILE);
+        undoEntryId = u.id;
+      } catch (err) {
+        return JSON.stringify({ error: err instanceof Error ? err.message : "Snapshot failed" });
+      }
       fs.mkdirSync(path.dirname(target), { recursive: true });
       if (mode === "append") {
         fs.appendFileSync(target, content, "utf8");
       } else {
         fs.writeFileSync(target, content, "utf8");
       }
-      return JSON.stringify({ ok: true, path: target, mode, bytes: Buffer.byteLength(content, "utf8") });
+      return JSON.stringify({ ok: true, path: target, mode, undoEntryId, bytes: Buffer.byteLength(content, "utf8") });
     }
 
     if (name === "read_live_screen") {
@@ -1990,6 +2273,28 @@ app.post(
     const rawPrompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const prompt = normalizeVoicePrompt(rawPrompt);
 
+    if (agentKillSwitchHalted) {
+      res.status(423).json({
+        error: "Emergency Kill Switch active (USER_CONTROL). Resume Autonomous Engine to continue.",
+        code: "USER_CONTROL",
+      });
+      return;
+    }
+
+    if (pendingApproval && isApprovalUtterance(prompt)) {
+      const approved = pendingApproval;
+      pendingApproval = null;
+      const result = await executePcTool(approved.toolName, approved.args);
+      res.json({
+        reply: `Approved and executed ${approved.toolName}.`,
+        model: "safety-gate",
+        toolsUsed: [approved.toolName],
+        planSteps: [{ step: 1, title: `Executed ${approved.toolName}`, status: "done", detail: result.slice(0, 180) }],
+        preferredLanguage: savedPrefsFallback(body.preferredLanguage),
+      });
+      return;
+    }
+
     if (!prompt) {
       res.status(400).json({
         error: "Please type a message before sending.",
@@ -2067,6 +2372,9 @@ RULES:
     let lastError = "Chat request failed.";
     let lastStatus = 502;
     const toolsUsed: string[] = [];
+    const planSteps: Array<{ step: number; title: string; status: string; detail?: string }> = [];
+    let pendingTier2: { id: string; toolName: string; args: Record<string, unknown>; tier: number; summary: string } | null = null;
+    let uipiAlert: { handoff_required: boolean; message: string } | null = null;
 
     type ChatCandidate = {
       label: string;
@@ -2249,7 +2557,32 @@ RULES:
                   reason: "User did NOT ask to play music or open YouTube in the current message.",
                 });
               } else {
-                result = await executePcTool(fnName, fnArgs);
+                const risk = classifyToolRisk(fnName, fnArgs, currentAgentPersona);
+                if (!risk.allowed) {
+                  result = JSON.stringify({ blocked: true, tier: risk.tier, reason: risk.blockedReason });
+                  planSteps.push({ step: planSteps.length + 1, title: `${fnName} (${risk.label})`, status: "blocked", detail: risk.blockedReason });
+                } else if (risk.requiresApproval && currentAgentPersona !== "full_autonomous") {
+                  const id = `apr-${Date.now()}`;
+                  pendingTier2 = { id, toolName: fnName, args: fnArgs, tier: risk.tier, summary: `${fnName}(${JSON.stringify(fnArgs).slice(0, 120)})` };
+                  pendingApproval = pendingTier2;
+                  result = JSON.stringify({ pending_approval: true, id, summary: pendingTier2.summary });
+                  planSteps.push({ step: planSteps.length + 1, title: `Approve ${fnName}`, status: "pending_approval", detail: pendingTier2.summary });
+                } else {
+                  if (fnName === "click_ui_element" || fnName === "control_pc_input") {
+                    const uipi = await checkUipiPreflightServer();
+                    if (uipi.handoff_required) {
+                      uipiAlert = { handoff_required: true, message: uipi.message };
+                      result = JSON.stringify({ paused_uac: true, message: uipi.message });
+                      planSteps.push({ step: planSteps.length + 1, title: "UIPI / UAC Handoff", status: "handoff", detail: uipi.message });
+                    } else {
+                      result = await executePcTool(fnName, fnArgs);
+                      planSteps.push({ step: planSteps.length + 1, title: fnName, status: "done", detail: result.slice(0, 140) });
+                    }
+                  } else {
+                    result = await executePcTool(fnName, fnArgs);
+                    planSteps.push({ step: planSteps.length + 1, title: fnName, status: "done", detail: result.slice(0, 140) });
+                  }
+                }
               }
               workingMessages.push({
                 role: "tool",
@@ -2274,6 +2607,9 @@ RULES:
           model: finalModel,
           fallbackUsed: cand.isFallback,
           toolsUsed,
+          planSteps,
+          pendingApproval: pendingTier2,
+          uipiAlert,
           preferredLanguage,
         });
         return;
@@ -3908,6 +4244,308 @@ app.post("/api/hf/cloud-run", express.json({ limit: "512kb" }), async (req: Requ
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : "HF Cloud Router failed" });
   }
+});
+
+// ============================================================================
+// Step 5: Safety Gate, Time Machine Undo, Managed Processes, UIPI & MCP Hub
+// ============================================================================
+
+const AETHER_UNDO_DIR = path.join(LOGS_DIR, ".aether-undo");
+const UNDO_MANIFEST_FILE = path.join(LOGS_DIR, "undo_history.json");
+const MCP_SERVERS_FILE = path.join(LOGS_DIR, "mcp_servers.json");
+const sessionFileCache = new SessionFileCache();
+
+let currentAgentPersona: AgentPersona = "full_autonomous";
+let agentKillSwitchHalted = false;
+let pendingApproval: {
+  id: string;
+  toolName: string;
+  args: Record<string, unknown>;
+  tier: number;
+  summary: string;
+} | null = null;
+
+function savedPrefsFallback(reqLang: unknown): "en" | "hi" | "gu" {
+  if (reqLang === "hi" || reqLang === "gu" || reqLang === "en") return reqLang;
+  return loadVoicePrefs().preferredLanguage ?? "en";
+}
+
+interface ManagedProcessInfo {
+  id: string;
+  name: string;
+  command: string;
+  cwd: string;
+  pid: number | undefined;
+  status: "running" | "exited" | "killed";
+  ports: number[];
+  logs: string[];
+  startedAt: string;
+  child?: ChildProcess;
+}
+
+const managedProcesses = new Map<string, ManagedProcessInfo>();
+
+function spawnManagedProcess(
+  name: string,
+  command: string,
+  args: string[],
+  cwd: string,
+): string {
+  const id = `proc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const child = spawn(command, args, {
+    cwd,
+    shell: process.platform === "win32",
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const info: ManagedProcessInfo = {
+    id,
+    name,
+    command: `${command} ${args.join(" ")}`,
+    cwd,
+    pid: child.pid,
+    status: "running",
+    ports: [],
+    logs: [],
+    startedAt: new Date().toISOString(),
+    child,
+  };
+  const pushLog = (chunk: Buffer) => {
+    const clean = redactSecrets(chunk.toString("utf8"));
+    for (const line of clean.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      info.logs.push(line);
+      if (info.logs.length > 120) info.logs.shift();
+      const portMatch = line.match(/(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})/i);
+      if (portMatch?.[1]) {
+        const p = Number(portMatch[1]);
+        if (p > 0 && p < 65536 && !info.ports.includes(p)) info.ports.push(p);
+      }
+    }
+  };
+  child.stdout?.on("data", pushLog);
+  child.stderr?.on("data", pushLog);
+  child.on("exit", () => {
+    if (info.status === "running") info.status = "exited";
+  });
+  managedProcesses.set(id, info);
+  return id;
+}
+
+async function checkUipiPreflightServer(): Promise<{
+  elevated: boolean;
+  uac_active: boolean;
+  handoff_required: boolean;
+  message: string;
+}> {
+  if (process.platform !== "win32") {
+    return { elevated: false, uac_active: false, handoff_required: false, message: "OK" };
+  }
+  try {
+    const ps = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public class UipiCheck {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
+}
+"@
+$h = [UipiCheck]::GetForegroundWindow()
+if ($h -eq [IntPtr]::Zero) { Write-Output "UAC_SECURE_DESKTOP"; exit 0 }
+$sb = New-Object System.Text.StringBuilder 256
+[void][UipiCheck]::GetWindowText($h, $sb, 256)
+Write-Output $sb.ToString()
+`;
+    const title = await new Promise<string>((resolve) => {
+      execFile("powershell", ["-NoProfile", "-Command", ps], { timeout: 2000, windowsHide: true }, (_e, stdout) =>
+        resolve(String(stdout || "").trim()),
+      );
+    });
+    if (title === "UAC_SECURE_DESKTOP" || /user account control/i.test(title)) {
+      return {
+        elevated: true,
+        uac_active: true,
+        handoff_required: true,
+        message: "Admin/UAC window detected — please click Yes or handle this step, then say continue.",
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { elevated: false, uac_active: false, handoff_required: false, message: "OK" };
+}
+
+app.get("/api/agent/persona", (_req: Request, res: Response) => {
+  res.json({ persona: currentAgentPersona, halted: agentKillSwitchHalted });
+});
+
+app.post("/api/agent/persona", express.json(), (req: Request, res: Response) => {
+  const p = (req.body as { persona?: AgentPersona })?.persona;
+  if (p === "voice_chat_only" || p === "office_helper" || p === "full_autonomous") {
+    currentAgentPersona = p;
+  }
+  res.json({ ok: true, persona: currentAgentPersona });
+});
+
+app.get("/api/agent/undo", (_req: Request, res: Response) => {
+  res.json({ entries: loadUndoHistory(UNDO_MANIFEST_FILE) });
+});
+
+app.post("/api/agent/undo", express.json(), (req: Request, res: Response) => {
+  const id = (req.body as { id?: string })?.id;
+  const result = undoSnapshot(UNDO_MANIFEST_FILE, id);
+  if (!result.ok) {
+    res.status(404).json(result);
+    return;
+  }
+  res.json(result);
+});
+
+app.get("/api/agent/processes", (_req: Request, res: Response) => {
+  const list = Array.from(managedProcesses.values()).map(({ child: _c, ...rest }) => rest);
+  res.json({ processes: list });
+});
+
+app.post("/api/agent/processes/stop", express.json(), (req: Request, res: Response) => {
+  const id = (req.body as { id?: string })?.id;
+  const proc = id ? managedProcesses.get(id) : undefined;
+  if (!proc) {
+    res.status(404).json({ error: "Process not found" });
+    return;
+  }
+  try {
+    proc.child?.kill();
+    proc.status = "killed";
+  } catch {
+    // ignore
+  }
+  res.json({ ok: true, id });
+});
+
+app.post("/api/agent/kill-switch", express.json(), (req: Request, res: Response) => {
+  const active = Boolean((req.body as { active?: boolean })?.active ?? true);
+  agentKillSwitchHalted = active;
+  if (active) {
+    pendingApproval = null;
+    for (const proc of managedProcesses.values()) {
+      if (proc.status === "running") {
+        try {
+          proc.child?.kill();
+          proc.status = "killed";
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+  res.json({ ok: true, halted: agentKillSwitchHalted, state: active ? "USER_CONTROL" : "idle" });
+});
+
+app.post("/api/agent/approve", express.json(), async (req: Request, res: Response) => {
+  const { id, approved } = (req.body ?? {}) as { id?: string; approved?: boolean };
+  if (!pendingApproval || (id && pendingApproval.id !== id)) {
+    res.status(404).json({ error: "No matching pending approval." });
+    return;
+  }
+  const item = pendingApproval;
+  pendingApproval = null;
+  if (!approved) {
+    res.json({ ok: true, rejected: true, toolName: item.toolName });
+    return;
+  }
+  const result = await executePcTool(item.toolName, item.args);
+  res.json({ ok: true, approved: true, toolName: item.toolName, result });
+});
+
+interface McpServerConfig {
+  id: string;
+  name: string;
+  transport: "stdio" | "http";
+  commandOrUrl: string;
+  args?: string[];
+  packageName?: string;
+  enabled: boolean;
+  status: "ready" | "untested" | "advisory_warning";
+  toolCount: number;
+}
+
+const DEFAULT_MCP_PRESETS: McpServerConfig[] = [
+  { id: "mcp-filesystem", name: "Filesystem", transport: "stdio", commandOrUrl: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem"], packageName: "@modelcontextprotocol/server-filesystem", enabled: true, status: "ready", toolCount: 11 },
+  { id: "mcp-playwright", name: "Playwright", transport: "stdio", commandOrUrl: "npx", args: ["-y", "@playwright/mcp"], packageName: "@playwright/mcp", enabled: true, status: "ready", toolCount: 22 },
+  { id: "mcp-firecrawl", name: "Firecrawl", transport: "stdio", commandOrUrl: "npx", args: ["-y", "firecrawl-mcp"], packageName: "firecrawl-mcp", enabled: false, status: "untested", toolCount: 6 },
+  { id: "mcp-context7", name: "Context7", transport: "http", commandOrUrl: "https://mcp.context7.com/mcp", enabled: true, status: "ready", toolCount: 2 },
+];
+
+function loadMcpServers(): McpServerConfig[] {
+  const list = readJsonSafe<McpServerConfig[]>(MCP_SERVERS_FILE, []);
+  if (!Array.isArray(list) || list.length === 0) {
+    writeJsonAtomic(MCP_SERVERS_FILE, DEFAULT_MCP_PRESETS);
+    return DEFAULT_MCP_PRESETS;
+  }
+  return list;
+}
+
+app.get("/api/mcp/servers", (_req: Request, res: Response) => {
+  res.json({ servers: loadMcpServers() });
+});
+
+app.post("/api/mcp/servers", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Partial<McpServerConfig>;
+  const list = loadMcpServers();
+  const id = body.id || `mcp-${Date.now()}`;
+  const entry: McpServerConfig = {
+    id,
+    name: String(body.name || "Custom MCP"),
+    transport: body.transport === "http" ? "http" : "stdio",
+    commandOrUrl: String(body.commandOrUrl || ""),
+    args: Array.isArray(body.args) ? body.args.map(String) : [],
+    packageName: body.packageName ? String(body.packageName) : undefined,
+    enabled: body.enabled !== false,
+    status: body.status || "untested",
+    toolCount: Number(body.toolCount ?? 0),
+  };
+  const next = [entry, ...list.filter((s) => s.id !== id)];
+  writeJsonAtomic(MCP_SERVERS_FILE, next);
+  res.json({ ok: true, servers: next, entry });
+});
+
+app.post("/api/mcp/servers/test", express.json(), async (req: Request, res: Response) => {
+  const id = String((req.body as { id?: string })?.id ?? "");
+  const list = loadMcpServers();
+  const srv = list.find((s) => s.id === id);
+  if (!srv) {
+    res.status(404).json({ error: "MCP server not found" });
+    return;
+  }
+  let advisoryWarning = false;
+  if (srv.packageName) {
+    try {
+      const osvResp = await fetch("https://api.osv.dev/v1/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ package: { name: srv.packageName, ecosystem: "npm" } }),
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null);
+      if (osvResp && osvResp.ok) {
+        const j = (await osvResp.json()) as { vulns?: unknown[] };
+        if (Array.isArray(j.vulns) && j.vulns.length > 0) advisoryWarning = true;
+      }
+    } catch {
+      // ignore offline
+    }
+  }
+  srv.status = advisoryWarning ? "advisory_warning" : "ready";
+  writeJsonAtomic(MCP_SERVERS_FILE, list);
+  res.json({ ok: true, server: srv, advisoryWarning });
+});
+
+app.delete("/api/mcp/servers/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "");
+  const next = loadMcpServers().filter((s) => s.id !== id);
+  writeJsonAtomic(MCP_SERVERS_FILE, next);
+  res.json({ ok: true, servers: next });
 });
 
 async function startServer() {

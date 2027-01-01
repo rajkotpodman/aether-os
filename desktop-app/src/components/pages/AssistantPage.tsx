@@ -44,6 +44,20 @@ import {
 } from "./assistant/AssistantRows";
 import { PanelCard } from "./assistant/PanelCard";
 
+interface PlanStep {
+  step: number;
+  title: string;
+  status: string;
+  detail?: string;
+}
+
+interface PendingApproval {
+  id: string;
+  toolName: string;
+  tier: number;
+  summary: string;
+}
+
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -51,6 +65,9 @@ interface ChatMessage {
   model?: string;
   fallbackUsed?: boolean;
   toolsUsed?: string[];
+  planSteps?: PlanStep[];
+  pendingApproval?: PendingApproval | null;
+  uipiAlert?: { handoff_required: boolean; message: string } | null;
 }
 
 interface ConfigStatus {
@@ -862,6 +879,9 @@ export const AssistantPage: React.FC = () => {
             model?: string;
             fallbackUsed?: boolean;
             toolsUsed?: string[];
+            planSteps?: PlanStep[];
+            pendingApproval?: PendingApproval | null;
+            uipiAlert?: { handoff_required: boolean; message: string } | null;
             preferredLanguage?: "en" | "hi" | "gu";
             error?: string;
           };
@@ -893,6 +913,9 @@ export const AssistantPage: React.FC = () => {
             model: data.model,
             fallbackUsed: data.fallbackUsed,
             toolsUsed: data.toolsUsed,
+            planSteps: data.planSteps,
+            pendingApproval: data.pendingApproval,
+            uipiAlert: data.uipiAlert,
           };
           setMessages((prev) => [...prev, assistantMsg]);
           askingRef.current = false;
@@ -1713,9 +1736,87 @@ export const AssistantPage: React.FC = () => {
                         </div>
                       </div>
                       <div className="select-text cursor-text">{msg.content}</div>
+                      {msg.uipiAlert?.handoff_required && (
+                        <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/12 px-2.5 py-1.5 text-xs text-amber-300">
+                          <strong>UAC / Elevated Window Handoff:</strong> {msg.uipiAlert.message}
+                        </div>
+                      )}
+                      {msg.pendingApproval && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs">
+                          <span className="text-ink">
+                            <strong>Tier {msg.pendingApproval.tier} Approval:</strong>{" "}
+                            {msg.pendingApproval.summary}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch("/api/agent/approve", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ id: msg.pendingApproval?.id, approved: true }),
+                                });
+                                setVoiceStatus(`Approved ${msg.pendingApproval?.toolName}`);
+                              }}
+                              className="cursor-pointer rounded-md bg-accent px-2.5 py-1 text-[11px] font-semibold text-on-primary"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch("/api/agent/approve", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ id: msg.pendingApproval?.id, approved: false }),
+                                });
+                                setVoiceStatus("Action rejected.");
+                              }}
+                              className="cursor-pointer rounded-md border border-hairline bg-surface px-2.5 py-1 text-[11px] text-muted"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {msg.planSteps && msg.planSteps.length > 0 && (
+                        <details className="mt-2 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1.5 text-[11px]">
+                          <summary className="cursor-pointer font-medium text-muted hover:text-ink">
+                            Plan → Execute → Verify ({msg.planSteps.length} steps)
+                          </summary>
+                          <div className="mt-1.5 space-y-1">
+                            {msg.planSteps.map((ps) => (
+                              <div key={ps.step} className="flex items-center justify-between gap-2 text-muted">
+                                <span className="truncate text-ink">
+                                  {ps.step}. {ps.title}
+                                </span>
+                                <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] uppercase">
+                                  {ps.status}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      )}
                       {msg.toolsUsed && msg.toolsUsed.length > 0 && (
-                        <div className="mt-1.5 text-[11px] text-muted">
-                          Tools used: {Array.from(new Set(msg.toolsUsed)).join(", ")}
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+                          <span>Tools used: {Array.from(new Set(msg.toolsUsed)).join(", ")}</span>
+                          {msg.toolsUsed.includes("write_or_edit_file") && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const r = await fetch("/api/agent/undo", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({}),
+                                });
+                                setVoiceStatus(r.ok ? "Time Machine Undo restored previous file." : "Nothing to undo.");
+                              }}
+                              className="cursor-pointer rounded border border-hairline px-2 py-0.5 text-[10px] font-medium text-accent hover:underline"
+                            >
+                              Undo Edit
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

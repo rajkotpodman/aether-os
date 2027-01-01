@@ -27,6 +27,9 @@ pub use screen_perception::{
     capture_screen_frame, capture_uia_snapshot, CapturedFrame, DirtyRect, ScreenPerceptionConfig,
     ScreenPerceptionEngine, UiaElement, UiaSnapshot,
 };
-pub use security::{global_kill_switch, AuditEntry, AuditLogger, KillSwitch};
+pub use security::{
+    check_foreground_uipi_status, global_kill_switch, AuditEntry, AuditLogger, KillSwitch,
+    UipiPreflightResult,
+};
 pub use skills::{SkillCandidate, SkillsStore, VoiceSkill};
 pub use takeover::{global_takeover, AmberTakeoverController, TakeoverState, TakeoverStatus};

@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { isRealTauri } from "@/lib/runtime";
 import { loadAvatarPrefs, saveAvatarPrefs } from "@/lib/avatarState";
 import type { HardwareProfile } from "@/lib/hardwareFit";
+import { loadAgentPersona, type AgentPersona } from "@/lib/agentSafety";
 import {
   loadLiveTalkPrefs,
   saveLiveTalkPrefs,
@@ -58,6 +59,16 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
     () => loadLiveTalkPrefs().languageLock,
   );
   const [hw, setHw] = useState<HardwareProfile | null>(null);
+  const [persona, setPersona] = useState<AgentPersona>(() => loadAgentPersona());
+
+  useEffect(() => {
+    const onPersona = (ev: Event) => {
+      const p = (ev as CustomEvent<AgentPersona>).detail;
+      if (p) setPersona(p);
+    };
+    window.addEventListener("aether:agent-persona", onPersona);
+    return () => window.removeEventListener("aether:agent-persona", onPersona);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -283,6 +294,17 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
             </span>
           </div>
         )}
+
+        <span
+          title="Active Agent Safety Persona (configure in Autonomous Studio)"
+          className="hidden rounded-full border border-hairline bg-surface/60 px-2.5 py-1 text-[11px] font-medium text-muted lg:inline-flex"
+        >
+          {persona === "voice_chat_only"
+            ? "Voice Only"
+            : persona === "office_helper"
+              ? "Office Helper"
+              : "Autonomous"}
+        </span>
       </div>
 
       {/* Right: Quick Command Palette, Language Lock, Theme, Stealth, Avatar, Emergency Stop */}
