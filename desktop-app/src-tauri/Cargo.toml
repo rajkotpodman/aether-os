@@ -219,7 +219,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 pc_robot = { path = "../crates/pc-robot" }
 
 [target.'cfg(unix)'.dependencies]
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "2.5.1"
