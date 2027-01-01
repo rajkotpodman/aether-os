@@ -6,6 +6,7 @@ import { Copy, Mic, Send, Square, Trash2, Volume2, VolumeX } from "lucide-react"
 import { commands } from "@/bindings";
 import { isRealTauri } from "@/lib/runtime";
 import { publishAvatarState } from "@/lib/avatarState";
+import { acquireMicLock, forceReleaseMicLock, releaseMicLock } from "@/lib/micLock";
 import {
   getPairedTtsVoice,
   isHallucinatedOrSilentTranscript,
@@ -271,6 +272,10 @@ export const AssistantPage: React.FC = () => {
   const isSpeakingRef = useRef(false);
   isSpeakingRef.current = isSpeaking;
   const peakRmsRef = useRef(0);
+  const consecutiveRapidEndsRef = useRef(0);
+  const speechSessionStartedAtRef = useRef(0);
+  const speechErrorThisSessionRef = useRef<string | null>(null);
+  const speechRestartTimerRef = useRef<number | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -1158,6 +1163,12 @@ export const AssistantPage: React.FC = () => {
       return;
     }
     if (isSpeakingRef.current) return;
+    if (speechRestartTimerRef.current !== null) {
+      window.clearTimeout(speechRestartTimerRef.current);
+      speechRestartTimerRef.current = null;
+    }
+    const lockOwner = continuousRef.current ? "live_talk" : "voice_input";
+    acquireMicLock(lockOwner);
     try {
       const rec = new Ctor();
       rec.continuous = true;
@@ -1165,6 +1176,8 @@ export const AssistantPage: React.FC = () => {
       rec.maxAlternatives = 3;
       rec.lang = mapLanguageLockToLocale(liveTalkPrefsRef.current.languageLock);
       speechRecRef.current = rec;
+      speechSessionStartedAtRef.current = Date.now();
+      speechErrorThisSessionRef.current = null;
       isRecordingRef.current = true;
       setIsRecording(true);
       setVoiceStatus(
@@ -1175,6 +1188,7 @@ export const AssistantPage: React.FC = () => {
 
       rec.onresult = (event) => {
         if (isSpeakingRef.current) return;
+        consecutiveRapidEndsRef.current = 0;
         const results = event.results;
         if (!results || results.length === 0) return;
 
@@ -1361,8 +1375,13 @@ export const AssistantPage: React.FC = () => {
       };
 
       rec.onerror = (event) => {
-        if (event.error === "no-speech" || event.error === "aborted") {
-          // Seamless auto-restart in onend handles silence pauses cleanly
+        speechErrorThisSessionRef.current = event.error;
+        if (event.error === "no-speech") {
+          // Normal silence pause; onend restarts smoothly without error
+          return;
+        }
+        if (event.error === "aborted" || event.error === "audio-capture") {
+          // Handled by rapid-end circuit breaker in onend
           return;
         }
         if (event.error === "not-allowed") {
@@ -1371,33 +1390,79 @@ export const AssistantPage: React.FC = () => {
           );
           continuousRef.current = false;
           setContinuousMode(false);
-        } else {
-          setMicError(`Browser speech error: ${event.error}`);
+          isRecordingRef.current = false;
+          setIsRecording(false);
+          forceReleaseMicLock();
+          return;
         }
-        isRecordingRef.current = false;
-        setIsRecording(false);
+        setMicError(`Browser speech error: ${event.error}`);
       };
 
       rec.onend = () => {
-        isRecordingRef.current = false;
-        setIsRecording(false);
         speechRecRef.current = null;
-        if (
-          continuousRef.current &&
-          !isSpeakingRef.current &&
-          !askingRef.current
-        ) {
-          window.setTimeout(() => {
+        const elapsedMs = Date.now() - speechSessionStartedAtRef.current;
+        const errKind = speechErrorThisSessionRef.current;
+
+        if (continuousRef.current) {
+          if (isSpeakingRef.current || askingRef.current) {
+            isRecordingRef.current = false;
+            setIsRecording(false);
+            return;
+          }
+          const isRapidOrError =
+            elapsedMs < 400 ||
+            errKind === "aborted" ||
+            errKind === "audio-capture" ||
+            errKind === "network";
+
+          if (isRapidOrError) {
+            consecutiveRapidEndsRef.current += 1;
+            if (consecutiveRapidEndsRef.current >= 3) {
+              continuousRef.current = false;
+              setContinuousMode(false);
+              isRecordingRef.current = false;
+              setIsRecording(false);
+              releaseMicLock("live_talk");
+              setMicError(
+                "Speech recognition paused after repeated browser mic aborts. Check mic permission or switch Engine to Whisper / Groq STT.",
+              );
+              setVoiceStatus("Live Talk paused (mic circuit breaker).");
+              return;
+            }
+            const backoffMs =
+              [500, 1000, 2000][consecutiveRapidEndsRef.current - 1] ?? 2000;
+            // Keep UI steadily in Live Talk active mode (no 500ms flicker)
+            speechRestartTimerRef.current = window.setTimeout(() => {
+              speechRestartTimerRef.current = null;
+              if (
+                continuousRef.current &&
+                !isSpeakingRef.current &&
+                !askingRef.current
+              ) {
+                startBrowserSpeechFallback();
+              }
+            }, backoffMs);
+            return;
+          }
+
+          consecutiveRapidEndsRef.current = 0;
+          // Keep UI steadily in Live Talk active mode across normal silence restarts
+          speechRestartTimerRef.current = window.setTimeout(() => {
+            speechRestartTimerRef.current = null;
             if (
               continuousRef.current &&
-              !isRecordingRef.current &&
               !isSpeakingRef.current &&
               !askingRef.current
             ) {
               startBrowserSpeechFallback();
             }
           }, 120);
+          return;
         }
+
+        isRecordingRef.current = false;
+        setIsRecording(false);
+        releaseMicLock("voice_input");
       };
 
       rec.start();
@@ -1409,10 +1474,19 @@ export const AssistantPage: React.FC = () => {
     }
   };
 
-  const handleToggleVoiceInput = async () => {
+  const handleToggleVoiceInput = async (allowDuringLiveTalk = false) => {
     setMicError(null);
 
+    if (!allowDuringLiveTalk && continuousRef.current) {
+      // Never allow single-shot Voice Input to collide with active Live Talk
+      return;
+    }
+
     if (isRecordingRef.current || mediaRecorderRef.current?.state === "recording") {
+      if (speechRestartTimerRef.current !== null) {
+        window.clearTimeout(speechRestartTimerRef.current);
+        speechRestartTimerRef.current = null;
+      }
       if (speechRecRef.current) {
         speechRecRef.current.stop();
         return;
@@ -1780,7 +1854,7 @@ export const AssistantPage: React.FC = () => {
 
   startVoiceRef.current = async () => {
     if (!isRecordingRef.current && !isTranscribingRef.current && !askingRef.current) {
-      await handleToggleVoiceInput();
+      await handleToggleVoiceInput(true);
     }
   };
 
@@ -1788,29 +1862,54 @@ export const AssistantPage: React.FC = () => {
     const next = !continuousRef.current;
     continuousRef.current = next;
     silentRoundsRef.current = 0;
+    consecutiveRapidEndsRef.current = 0;
+    if (speechRestartTimerRef.current !== null) {
+      window.clearTimeout(speechRestartTimerRef.current);
+      speechRestartTimerRef.current = null;
+    }
     setContinuousMode(next);
     if (next) {
+      acquireMicLock("live_talk");
+      setMicError(null);
       setAutoSpeak(true);
       setVoiceStatus("Live Talk started — speak naturally, AI will auto-reply and keep listening.");
-      if (!isRecording && !isTranscribing && !asking) {
-        void handleToggleVoiceInput();
+      if (!isRecordingRef.current && !isTranscribingRef.current && !askingRef.current) {
+        // Brief 60ms yield so Wake Word's SpeechRecognition closes cleanly before Live Talk starts
+        speechRestartTimerRef.current = window.setTimeout(() => {
+          speechRestartTimerRef.current = null;
+          if (continuousRef.current && !isRecordingRef.current && !isTranscribingRef.current) {
+            void handleToggleVoiceInput(true);
+          }
+        }, 60);
       }
     } else {
       stopAudioPlayback();
-      if (isRecording) {
-        void handleToggleVoiceInput();
+      if (speechRecRef.current) {
+        try {
+          speechRecRef.current.stop();
+        } catch {
+          // ignore
+        }
+        speechRecRef.current = null;
       }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      isRecordingRef.current = false;
+      setIsRecording(false);
+      releaseMicLock("live_talk");
       setVoiceStatus("Live Talk ended.");
     }
-  }, [asking, isRecording, isTranscribing, stopAudioPlayback]);
+  }, [stopAudioPlayback]);
 
   // Broadcast recording/live-talk busy state so GlobalWakeWordListener pauses cleanly
   useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent("speakoflow:recording-state", {
-        detail: { active: continuousMode || isRecording || isTranscribing || asking },
-      }),
-    );
+    if (continuousMode || isRecording || isTranscribing || asking) {
+      acquireMicLock(continuousMode ? "live_talk" : "voice_input");
+    } else {
+      releaseMicLock("live_talk");
+      releaseMicLock("voice_input");
+    }
   }, [asking, continuousMode, isRecording, isTranscribing]);
 
   // Sync Live Talk 2.0 prefs across TelemetryStrip & AssistantPage
@@ -2451,14 +2550,15 @@ export const AssistantPage: React.FC = () => {
                 <Button
                   size="sm"
                   data-testid="assistant-mic-btn"
-                  variant={isRecording ? "danger" : "secondary"}
-                  disabled={isTranscribing}
+                  variant={!continuousMode && isRecording ? "danger" : "secondary"}
+                  disabled={continuousMode || isTranscribing}
+                  title={continuousMode ? "Active in Live Talk" : "Record single voice prompt"}
                   onClick={() => void handleToggleVoiceInput()}
                 >
-                  {isRecording ? (
+                  {!continuousMode && isRecording ? (
                     <>
                       <Square size={14} className="me-1.5" />
-                      Stop
+                      Stop Mic
                     </>
                   ) : (
                     <>

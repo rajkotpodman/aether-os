@@ -17,6 +17,7 @@ import { CommandPalette } from "./CommandPalette";
 import { useSlotDataSync } from "./slotData";
 import { useSpeechUpdateRequests } from "./speechUpdate";
 import { useAutoSelectDownloadedModel } from "./useSttStatus";
+import { acquireMicLock, getActiveMicOwner, releaseMicLock } from "@/lib/micLock";
 
 /** Global Wake Word listener active across EVERY tab/page in the app. */
 const GlobalWakeWordListener: React.FC = () => {
@@ -63,6 +64,7 @@ const GlobalWakeWordListener: React.FC = () => {
 
   useEffect(() => {
     if (!wakeEnabled || micBusy || typeof window === "undefined") return;
+    if (getActiveMicOwner() === "live_talk" || getActiveMicOwner() === "voice_input") return;
     const win = window as unknown as {
       SpeechRecognition?: new () => {
         continuous: boolean;
@@ -90,6 +92,22 @@ const GlobalWakeWordListener: React.FC = () => {
 
     let active = true;
     let rec: InstanceType<typeof Ctor> | null = null;
+    const onStopForBusy = (e: Event) => {
+      const detail = (e as CustomEvent<{ active?: boolean }>).detail;
+      if (detail?.active) {
+        active = false;
+        releaseMicLock("wake_word");
+        if (rec) {
+          try {
+            rec.stop();
+          } catch {
+            // ignore
+          }
+          rec = null;
+        }
+      }
+    };
+    window.addEventListener("speakoflow:recording-state", onStopForBusy);
     const customPhrase = (wakeWord || "milkyway")
       .replace(/_/g, " ")
       .trim()
@@ -103,6 +121,9 @@ const GlobalWakeWordListener: React.FC = () => {
 
     const startListener = () => {
       if (!active) return;
+      const owner = getActiveMicOwner();
+      if (owner === "live_talk" || owner === "voice_input") return;
+      if (!acquireMicLock("wake_word")) return;
       try {
         const r = new Ctor();
         r.continuous = true;
@@ -119,6 +140,7 @@ const GlobalWakeWordListener: React.FC = () => {
           if (m) {
             const trailingCmd = (m[1] ?? "").trim();
             active = false;
+            releaseMicLock("wake_word");
             try {
               r.stop();
             } catch {
@@ -138,13 +160,17 @@ const GlobalWakeWordListener: React.FC = () => {
           // Ignore transient errors before user gesture
         };
         r.onend = () => {
-          if (active) {
+          const curOwner = getActiveMicOwner();
+          if (active && curOwner !== "live_talk" && curOwner !== "voice_input") {
             window.setTimeout(startListener, 350);
+          } else {
+            releaseMicLock("wake_word");
           }
         };
         rec = r;
         r.start();
       } catch {
+        releaseMicLock("wake_word");
         // Browser may require a click before SpeechRecognition.start()
       }
     };
@@ -158,6 +184,8 @@ const GlobalWakeWordListener: React.FC = () => {
 
     return () => {
       active = false;
+      releaseMicLock("wake_word");
+      window.removeEventListener("speakoflow:recording-state", onStopForBusy);
       window.removeEventListener("pointerdown", onGesture);
       if (rec) {
         try {

@@ -42,7 +42,7 @@ export const Button: React.FC<ButtonProps> = ({
       "bg-surface-strong text-ink border-transparent hover:bg-hairline-strong/70",
     secondary:
       "bg-surface text-ink border-hairline-strong shadow-[0_1px_1px_rgba(13,24,28,0.04)] hover:bg-surface-strong",
-    danger: "text-white bg-error border-transparent hover:opacity-90",
+    danger: "text-white bg-red-600 border-red-700 hover:bg-red-700",
     "danger-ghost":
       "text-error border-transparent hover:bg-error/10 focus-visible:ring-error/30",
     ghost: "text-ink border-transparent hover:bg-ink/[0.05]",
