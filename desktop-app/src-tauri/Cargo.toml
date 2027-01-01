@@ -214,7 +214,7 @@ specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
 tauri-plugin-dialog = "2.6"
 xcap = { version = "0.9.6", default-features = false, features = ["image"] }
-base64 = "0.22.1"
+base64 = "0.23.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 pc_robot = { path = "../crates/pc-robot" }
 
