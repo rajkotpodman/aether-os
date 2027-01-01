@@ -19,6 +19,14 @@ import {
   snapshotBeforeWrite,
   undoSnapshot,
 } from "./desktop-app/src/lib/timeMachineUndo.ts";
+import {
+  buildFallbackBlueprint,
+  buildFallbackProductionWorkflow,
+  stitchWorkflowStages,
+  validateAndLayoutN8nWorkflow,
+  type N8nWorkflow,
+  type WorkflowStageInput,
+} from "./desktop-app/src/lib/n8nArchitect.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1443,6 +1451,90 @@ const PC_ASSISTANT_TOOLS = [
       parameters: { type: "object", properties: {} },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "manage_n8n",
+      description: "Manage local n8n instance: status, start_local, stop_local, or open_editor.",
+      parameters: {
+        type: "object",
+        properties: { action: { type: "string", enum: ["status", "start_local", "stop_local", "open_editor"] } },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_advise_goal",
+      description: "Analyze a user automation goal and return a structured n8n Automation Blueprint with trigger, stages, credentials, and bonus ideas.",
+      parameters: {
+        type: "object",
+        properties: { goal: { type: "string" } },
+        required: ["goal"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_build_workflow",
+      description: "Compile, validate, sanitize secrets, and auto-layout a complete n8n workflow JSON for any goal.",
+      parameters: {
+        type: "object",
+        properties: { goal: { type: "string" }, name: { type: "string" } },
+        required: ["goal"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_deploy_workflow",
+      description: "Deploy a validated n8n workflow JSON to the configured n8n instance (Tier 2 approval gated).",
+      parameters: {
+        type: "object",
+        properties: { workflow: { type: "object" }, activate: { type: "boolean" } },
+        required: ["workflow"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_delete_workflow",
+      description: "Delete an n8n workflow by ID (Tier 2 approval gated).",
+      parameters: {
+        type: "object",
+        properties: { id: { type: "string" } },
+        required: ["id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_diagnose_execution",
+      description: "Inspect a failed n8n execution ID, diagnose the root cause, and generate a patched workflow JSON.",
+      parameters: {
+        type: "object",
+        properties: { executionId: { type: "string" } },
+        required: ["executionId"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "n8n_trigger_webhook",
+      description: "Trigger an n8n Webhook URL with a JSON payload.",
+      parameters: {
+        type: "object",
+        properties: { url: { type: "string" }, payload: { type: "object" } },
+        required: ["url"],
+      },
+    },
+  },
 ];
 
 async function executePcTool(name: string, args: Record<string, unknown>): Promise<string> {
@@ -1628,6 +1720,62 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
     if (name === "uipi_preflight") {
       const res = await checkUipiPreflightServer();
       return JSON.stringify(res);
+    }
+
+    if (name === "manage_n8n") {
+      const action = String(args.action ?? "status") as "status" | "start_local" | "stop_local" | "open_editor";
+      const res = await manageN8nAction(action);
+      return JSON.stringify(res);
+    }
+
+    if (name === "n8n_advise_goal") {
+      const goal = String(args.goal ?? "");
+      const blueprint = await adviseN8nGoal(goal);
+      return JSON.stringify(blueprint);
+    }
+
+    if (name === "n8n_build_workflow") {
+      const goal = String(args.goal ?? "");
+      const wfName = args.name ? String(args.name) : undefined;
+      const built = await buildN8nWorkflowForGoal(goal, wfName);
+      return JSON.stringify(built);
+    }
+
+    if (name === "n8n_deploy_workflow") {
+      const wf = (args.workflow ?? {}) as Partial<N8nWorkflow>;
+      const { workflow, report } = validateAndLayoutN8nWorkflow(wf);
+      const created = await n8nApiFetch<N8nWorkflow>("/api/v1/workflows", {
+        method: "POST",
+        body: JSON.stringify(workflow),
+      });
+      if (args.activate && created?.id) {
+        await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(created.id)}/activate`, { method: "POST" }).catch(() => {});
+      }
+      return JSON.stringify({ ok: true, id: created.id, name: created.name, report });
+    }
+
+    if (name === "n8n_delete_workflow") {
+      const id = String(args.id ?? "").trim();
+      await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(id)}`, { method: "DELETE" });
+      return JSON.stringify({ ok: true, deleted: id });
+    }
+
+    if (name === "n8n_diagnose_execution") {
+      const executionId = String(args.executionId ?? "").trim();
+      const diag = await diagnoseN8nExecution(executionId);
+      return JSON.stringify(diag);
+    }
+
+    if (name === "n8n_trigger_webhook") {
+      const url = String(args.url ?? "").trim();
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(args.payload ?? {}),
+        signal: AbortSignal.timeout(15000),
+      });
+      const text = redactSecrets(await resp.text().catch(() => ""));
+      return JSON.stringify({ ok: resp.ok, status: resp.status, body: text.slice(0, 2000) });
     }
 
     if (name === "generate_image" || name === "generate_video") {
@@ -4546,6 +4694,411 @@ app.delete("/api/mcp/servers/:id", (req: Request, res: Response) => {
   const next = loadMcpServers().filter((s) => s.id !== id);
   writeJsonAtomic(MCP_SERVERS_FILE, next);
   res.json({ ok: true, servers: next });
+});
+
+// ============================================================================
+// Step 6: n8n Lifecycle Manager, REST API Controller, AI Architect & Healer
+// ============================================================================
+
+const N8N_CONFIG_FILE = path.join(LOGS_DIR, "n8n_config.json");
+
+interface N8nConfig {
+  baseUrl: string;
+  apiKey: string;
+  webhookBaseUrl: string;
+}
+
+function loadN8nConfig(): N8nConfig {
+  const saved = readJsonSafe<Partial<N8nConfig>>(N8N_CONFIG_FILE, {});
+  return {
+    baseUrl: (saved.baseUrl || process.env.N8N_BASE_URL || "http://127.0.0.1:5678").replace(/\/+$/, ""),
+    apiKey: saved.apiKey || process.env.N8N_API_KEY || "",
+    webhookBaseUrl: (saved.webhookBaseUrl || "").replace(/\/+$/, ""),
+  };
+}
+
+function maskApiKey(key: string): string {
+  if (!key) return "";
+  if (key.length <= 8) return "••••";
+  return `${key.slice(0, 4)}••••${key.slice(-4)}`;
+}
+
+async function n8nApiFetch<T = unknown>(
+  apiPath: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const cfg = loadN8nConfig();
+  const url = `${cfg.baseUrl}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(init.body ? { "Content-Type": "application/json" } : {}),
+    ...(init.headers as Record<string, string> | undefined),
+  };
+  if (cfg.apiKey) headers["X-N8N-API-KEY"] = cfg.apiKey;
+  const resp = await fetch(url, {
+    ...init,
+    headers,
+    signal: init.signal ?? AbortSignal.timeout(12000),
+  });
+  if (!resp.ok) {
+    const txt = redactSecrets(await resp.text().catch(() => ""));
+    throw new Error(`n8n API HTTP ${resp.status}: ${txt.slice(0, 300)}`);
+  }
+  const text = await resp.text();
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
+async function probeN8nStatus() {
+  const cfg = loadN8nConfig();
+  let healthy = false;
+  let apiReady = false;
+  let error = "";
+  try {
+    const h = await fetch(`${cfg.baseUrl}/healthz`, { signal: AbortSignal.timeout(2000) });
+    healthy = h.ok;
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Unreachable";
+  }
+  if (healthy && cfg.apiKey) {
+    try {
+      await n8nApiFetch("/api/v1/workflows?limit=1");
+      apiReady = true;
+    } catch (e) {
+      error = e instanceof Error ? e.message : "API key check failed";
+    }
+  }
+  return {
+    baseUrl: cfg.baseUrl,
+    webhookBaseUrl: cfg.webhookBaseUrl,
+    hasApiKey: Boolean(cfg.apiKey),
+    maskedApiKey: maskApiKey(cfg.apiKey),
+    healthy,
+    apiReady,
+    error: redactSecrets(error),
+  };
+}
+
+let n8nLocalProcessId: string | null = null;
+
+async function manageN8nAction(action: "status" | "start_local" | "stop_local" | "open_editor") {
+  const cfg = loadN8nConfig();
+  if (action === "open_editor") {
+    await executePcTool("open_app_or_url", { target: cfg.baseUrl });
+    return { ok: true, action, url: cfg.baseUrl };
+  }
+  if (action === "stop_local") {
+    if (n8nLocalProcessId && managedProcesses.has(n8nLocalProcessId)) {
+      const p = managedProcesses.get(n8nLocalProcessId)!;
+      p.child?.kill();
+      p.status = "killed";
+      n8nLocalProcessId = null;
+    }
+    return { ok: true, action, status: await probeN8nStatus() };
+  }
+  if (action === "start_local") {
+    const st = await probeN8nStatus();
+    if (!st.healthy) {
+      n8nLocalProcessId = spawnManagedProcess("n8n-local", "npx", ["-y", "n8n", "start"], __dirname);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    return { ok: true, action, processId: n8nLocalProcessId, status: await probeN8nStatus() };
+  }
+  return { ok: true, action, status: await probeN8nStatus() };
+}
+
+async function adviseN8nGoal(goal: string) {
+  const cfg = getRuntimeConfig();
+  if (cfg.groqApiKey) {
+    try {
+      const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfg.groqApiKey}`,
+        },
+        body: JSON.stringify({
+          model: GROQ_CHAT_MODELS[0],
+          temperature: 0.2,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content:
+                'Return strict JSON matching { "goal": string, "recommendedTrigger": string, "stages": [{ "stage": number, "name": string, "purpose": string, "nodes": string[] }], "requiredCredentials": string[], "estimatedNodeCount": number, "bonusSuggestions": string[] }.',
+            },
+            { role: "user", content: `Design a production n8n automation blueprint for: ${goal}` },
+          ],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (resp.ok) {
+        const j = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const txt = j.choices?.[0]?.message?.content;
+        if (txt) return JSON.parse(txt);
+      }
+    } catch {
+      // Fallback to deterministic blueprint
+    }
+  }
+  return buildFallbackBlueprint(goal);
+}
+
+async function buildN8nWorkflowForGoal(
+  goal: string,
+  name?: string,
+  extendExisting?: Partial<N8nWorkflow> | null,
+) {
+  const cfg = getRuntimeConfig();
+  let built: { workflow: N8nWorkflow; report: ReturnType<typeof validateAndLayoutN8nWorkflow>["report"] } | null = null;
+
+  if (cfg.groqApiKey) {
+    try {
+      const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfg.groqApiKey}`,
+        },
+        body: JSON.stringify({
+          model: GROQ_CHAT_MODELS[0],
+          temperature: 0.15,
+          max_tokens: 4096,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content:
+                'You are an n8n Workflow Architect. Return ONLY valid n8n workflow JSON with { "name": string, "nodes": [{ "id": string, "name": string, "type": "n8n-nodes-base.*", "typeVersion": number, "position": [0,0], "parameters": {} }], "connections": {}, "settings": { "executionOrder": "v1", "saveManualExecutions": true } }. Never hardcode API keys; use ={{ $env.KEY_NAME }}. Include SplitInBatches, retryOnFail: true, IF/Switch gates, and Error Trigger when appropriate.',
+            },
+            { role: "user", content: `Build a complete n8n workflow for: ${goal}` },
+          ],
+        }),
+        signal: AbortSignal.timeout(25000),
+      });
+      if (resp.ok) {
+        const j = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const txt = j.choices?.[0]?.message?.content;
+        if (txt) {
+          const parsed = JSON.parse(txt) as Partial<N8nWorkflow>;
+          if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+            if (name) parsed.name = name;
+            built = validateAndLayoutN8nWorkflow(parsed);
+          }
+        }
+      }
+    } catch {
+      // Fallback to deterministic compiler
+    }
+  }
+
+  if (!built) {
+    built = buildFallbackProductionWorkflow(goal, name);
+  }
+
+  if (extendExisting && Array.isArray(extendExisting.nodes) && extendExisting.nodes.length > 0) {
+    const existingExits = extendExisting.nodes
+      .filter((n) => !extendExisting.connections?.[n.name]?.main?.some((b) => b.length > 0))
+      .map((n) => n.name);
+    const stage1: WorkflowStageInput = {
+      stageName: "Existing",
+      nodes: extendExisting.nodes,
+      connections: extendExisting.connections ?? {},
+      entryNodeName: extendExisting.nodes[0]!.name,
+      exitNodeNames: existingExits.length ? existingExits.slice(0, 1) : [extendExisting.nodes[extendExisting.nodes.length - 1]!.name],
+    };
+    const stage2: WorkflowStageInput = {
+      stageName: "Extension",
+      nodes: built.workflow.nodes,
+      connections: built.workflow.connections,
+      entryNodeName: built.workflow.nodes[0]!.name,
+      exitNodeNames: [built.workflow.nodes[built.workflow.nodes.length - 1]!.name],
+    };
+    return stitchWorkflowStages(extendExisting.name || built.workflow.name, [stage1, stage2]);
+  }
+
+  return built;
+}
+
+async function diagnoseN8nExecution(executionId: string) {
+  const execData = await n8nApiFetch<Record<string, unknown>>(
+    `/api/v1/executions/${encodeURIComponent(executionId)}?includeData=true`,
+  );
+  const workflowData = (execData.workflowData ?? {}) as Partial<N8nWorkflow>;
+  const errInfo = JSON.stringify((execData.data as Record<string, unknown> | undefined)?.resultData ?? {}).slice(0, 1500);
+  const diagnosis = `Execution ${executionId} failed. Inspected error data: ${redactSecrets(errInfo) || "Check node credentials, expressions, or rate limits."}`;
+  const { workflow, report } = validateAndLayoutN8nWorkflow({
+    ...workflowData,
+    nodes: (workflowData.nodes ?? []).map((n) => ({
+      ...n,
+      retryOnFail: true,
+      maxTries: n.maxTries ?? 3,
+    })),
+  });
+  return { executionId, diagnosis, patchedWorkflow: workflow, report };
+}
+
+app.get("/api/n8n/status", async (_req: Request, res: Response) => {
+  res.json(await probeN8nStatus());
+});
+
+app.post("/api/n8n/config", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Partial<N8nConfig>;
+  const cur = loadN8nConfig();
+  const next: N8nConfig = {
+    baseUrl: typeof body.baseUrl === "string" && body.baseUrl.trim() ? body.baseUrl.trim().replace(/\/+$/, "") : cur.baseUrl,
+    apiKey: typeof body.apiKey === "string" && body.apiKey.trim() && !body.apiKey.includes("••••") ? body.apiKey.trim() : cur.apiKey,
+    webhookBaseUrl: typeof body.webhookBaseUrl === "string" ? body.webhookBaseUrl.trim().replace(/\/+$/, "") : cur.webhookBaseUrl,
+  };
+  writeJsonAtomic(N8N_CONFIG_FILE, next);
+  res.json({ ok: true, ...(await probeN8nStatus()) });
+});
+
+app.post("/api/n8n/manage", express.json(), async (req: Request, res: Response) => {
+  const action = ((req.body as { action?: string })?.action || "status") as "status" | "start_local" | "stop_local" | "open_editor";
+  res.json(await manageN8nAction(action));
+});
+
+app.get("/api/n8n/workflows", async (_req: Request, res: Response) => {
+  try {
+    const data = await n8nApiFetch<{ data?: unknown[] }>("/api/v1/workflows");
+    res.json({ workflows: data.data ?? data ?? [] });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to list workflows", workflows: [] });
+  }
+});
+
+app.get("/api/n8n/workflows/:id", async (req: Request, res: Response) => {
+  try {
+    const data = await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(String(req.params.id))}`);
+    res.json(data);
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to fetch workflow" });
+  }
+});
+
+app.post("/api/n8n/workflows", express.json({ limit: "2mb" }), async (req: Request, res: Response) => {
+  try {
+    const { workflow, report } = validateAndLayoutN8nWorkflow((req.body ?? {}) as Partial<N8nWorkflow>);
+    const created = await n8nApiFetch("/api/v1/workflows", { method: "POST", body: JSON.stringify(workflow) });
+    res.json({ ok: true, workflow: created, report });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to create workflow" });
+  }
+});
+
+app.put("/api/n8n/workflows/:id", express.json({ limit: "2mb" }), async (req: Request, res: Response) => {
+  try {
+    const { workflow, report } = validateAndLayoutN8nWorkflow((req.body ?? {}) as Partial<N8nWorkflow>);
+    const updated = await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(String(req.params.id))}`, {
+      method: "PUT",
+      body: JSON.stringify(workflow),
+    });
+    res.json({ ok: true, workflow: updated, report });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to update workflow" });
+  }
+});
+
+app.post("/api/n8n/workflows/:id/activate", async (req: Request, res: Response) => {
+  try {
+    const out = await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(String(req.params.id))}/activate`, { method: "POST" });
+    res.json({ ok: true, workflow: out });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Activate failed" });
+  }
+});
+
+app.post("/api/n8n/workflows/:id/deactivate", async (req: Request, res: Response) => {
+  try {
+    const out = await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(String(req.params.id))}/deactivate`, { method: "POST" });
+    res.json({ ok: true, workflow: out });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Deactivate failed" });
+  }
+});
+
+app.delete("/api/n8n/workflows/:id", async (req: Request, res: Response) => {
+  try {
+    const out = await n8nApiFetch(`/api/v1/workflows/${encodeURIComponent(String(req.params.id))}`, { method: "DELETE" });
+    res.json({ ok: true, result: out });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Delete failed" });
+  }
+});
+
+app.post("/api/n8n/webhook-trigger", express.json(), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { url?: string; payload?: unknown };
+  if (!body.url) {
+    res.status(400).json({ error: "Missing webhook url." });
+    return;
+  }
+  try {
+    const r = await fetch(body.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body.payload ?? {}),
+      signal: AbortSignal.timeout(15000),
+    });
+    const text = redactSecrets(await r.text().catch(() => ""));
+    res.json({ ok: r.ok, status: r.status, response: text });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Webhook trigger failed" });
+  }
+});
+
+app.get("/api/n8n/executions", async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+    const data = await n8nApiFetch<{ data?: unknown[] }>(`/api/v1/executions?limit=${limit}`);
+    res.json({ executions: data.data ?? data ?? [] });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to list executions", executions: [] });
+  }
+});
+
+app.get("/api/n8n/executions/:id", async (req: Request, res: Response) => {
+  try {
+    const data = await n8nApiFetch(`/api/v1/executions/${encodeURIComponent(String(req.params.id))}?includeData=true`);
+    res.json(data);
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Failed to fetch execution" });
+  }
+});
+
+app.post("/api/n8n/executions/:id/retry", async (req: Request, res: Response) => {
+  try {
+    const data = await n8nApiFetch(`/api/v1/executions/${encodeURIComponent(String(req.params.id))}/retry`, { method: "POST" });
+    res.json({ ok: true, execution: data });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Retry failed" });
+  }
+});
+
+app.post("/api/n8n/advise", express.json(), async (req: Request, res: Response) => {
+  const goal = String((req.body as { goal?: string })?.goal ?? "").trim();
+  if (!goal) {
+    res.status(400).json({ error: "Missing goal." });
+    return;
+  }
+  res.json(await adviseN8nGoal(goal));
+});
+
+app.post("/api/n8n/build", express.json({ limit: "2mb" }), async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { goal?: string; name?: string; extendWorkflow?: Partial<N8nWorkflow> | null };
+  const goal = String(body.goal ?? "").trim();
+  if (!goal) {
+    res.status(400).json({ error: "Missing goal." });
+    return;
+  }
+  res.json(await buildN8nWorkflowForGoal(goal, body.name, body.extendWorkflow));
+});
+
+app.post("/api/n8n/executions/:id/diagnose", async (req: Request, res: Response) => {
+  try {
+    res.json(await diagnoseN8nExecution(String(req.params.id)));
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Diagnose failed" });
+  }
 });
 
 async function startServer() {

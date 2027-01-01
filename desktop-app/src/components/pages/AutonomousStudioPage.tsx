@@ -25,6 +25,7 @@ import {
   type AgentPersona,
 } from "@/lib/agentSafety";
 import { Page, PageHeader } from "@/components/ui/Page";
+import { N8nMasterStudio } from "./N8nMasterStudio";
 
 interface VoiceSkill {
   slug: string;
@@ -487,6 +488,9 @@ export const AutonomousStudioPage: React.FC = () => {
             ))}
           </div>
         </div>
+
+        {/* n8n Master Studio */}
+        <N8nMasterStudio />
 
         {/* Time Machine Undo History */}
         <div className="spatial-glass rounded-2xl p-5">

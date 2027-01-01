@@ -104,6 +104,8 @@ const TIER_2_MUTATING_TOOLS = new Set([
   "write_or_edit_file",
   "generate_image",
   "generate_video",
+  "n8n_deploy_workflow",
+  "n8n_delete_workflow",
 ]);
 
 export function classifyToolRisk(
