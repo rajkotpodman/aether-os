@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "../ui/Button";
 import { SettingsGroup } from "../ui/SettingsGroup";
+import {
+  GROQ_ACTIVE_CHAT_MODELS,
+  GROQ_DEFAULT_FAST_MODEL,
+  migrateDeprecatedGroqModel,
+} from "@/lib/groqModels";
 
 export type StageKey = "stt" | "cleanup" | "chat" | "tts";
 
@@ -31,15 +36,7 @@ const LLM_PRESETS: PresetDef[] = [
     id: "groq",
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
-    models: [
-      "openai/gpt-oss-120b",
-      "openai/gpt-oss-20b",
-      "llama-3.3-70b-versatile",
-      "llama-3.1-8b-instant",
-      "qwen/qwen3-32b",
-      "qwen/qwen3.8-27b",
-      "gemma2-9b-it",
-    ],
+    models: GROQ_ACTIVE_CHAT_MODELS,
     supportsRefresh: true,
   },
   {
@@ -301,6 +298,29 @@ export const StageAiProviderPanel: React.FC<{
   });
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [groqTestResult, setGroqTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [testingGroq, setTestingGroq] = useState(false);
+
+  const normalizeLoadedStage = (
+    base: StageState,
+    inc?: Partial<StageState>,
+    isStt = false,
+  ): StageState => {
+    const merged = { ...base, ...inc, apiKey: "", discoveredModels: [] };
+    if (
+      !isStt &&
+      (merged.preset === "groq" || merged.baseUrl.includes("api.groq.com"))
+    ) {
+      merged.model = migrateDeprecatedGroqModel(
+        merged.model,
+        GROQ_DEFAULT_FAST_MODEL,
+      ).model;
+    }
+    return merged;
+  };
 
   useEffect(() => {
     try {
@@ -308,10 +328,10 @@ export const StageAiProviderPanel: React.FC<{
       if (cached) {
         const parsed = JSON.parse(cached) as Partial<Record<StageKey, Partial<StageState>>>;
         setStages((prev) => ({
-          stt: { ...prev.stt, ...parsed.stt, apiKey: "", discoveredModels: [] },
-          cleanup: { ...prev.cleanup, ...parsed.cleanup, apiKey: "", discoveredModels: [] },
-          chat: { ...prev.chat, ...parsed.chat, apiKey: "", discoveredModels: [] },
-          tts: { ...prev.tts, ...parsed.tts, apiKey: "", discoveredModels: [] },
+          stt: normalizeLoadedStage(prev.stt, parsed.stt, true),
+          cleanup: normalizeLoadedStage(prev.cleanup, parsed.cleanup),
+          chat: normalizeLoadedStage(prev.chat, parsed.chat),
+          tts: normalizeLoadedStage(prev.tts, parsed.tts, true),
         }));
       }
     } catch {
@@ -325,16 +345,63 @@ export const StageAiProviderPanel: React.FC<{
           Record<StageKey, Partial<StageState>>
         >;
         setStages((prev) => ({
-          stt: { ...prev.stt, ...data.stt, apiKey: "", discoveredModels: [] },
-          cleanup: { ...prev.cleanup, ...data.cleanup, apiKey: "", discoveredModels: [] },
-          chat: { ...prev.chat, ...data.chat, apiKey: "", discoveredModels: [] },
-          tts: { ...prev.tts, ...data.tts, apiKey: "", discoveredModels: [] },
+          stt: normalizeLoadedStage(prev.stt, data.stt, true),
+          cleanup: normalizeLoadedStage(prev.cleanup, data.cleanup),
+          chat: normalizeLoadedStage(prev.chat, data.chat),
+          tts: normalizeLoadedStage(prev.tts, data.tts, true),
         }));
       } catch {
         // Ignore when running outside Express server
       }
     })();
   }, []);
+
+  const handleTestGroq = async (key: StageKey) => {
+    const st = stages[key];
+    setTestingGroq(true);
+    setGroqTestResult(null);
+    try {
+      const resp = await fetch("/api/groq/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: st.apiKey,
+          save: true,
+          model: st.model || GROQ_DEFAULT_FAST_MODEL,
+        }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        modelCount?: number;
+        models?: string[];
+        error?: string;
+      };
+      if (!resp.ok || !data.ok) {
+        setGroqTestResult({
+          ok: false,
+          message: data.error || `HTTP ${resp.status}`,
+        });
+      } else {
+        setGroqTestResult({
+          ok: true,
+          message: `Connected — ${data.modelCount ?? 0} active models`,
+        });
+        if (data.models?.length) {
+          updateStage(key, {
+            enabled: true,
+            discoveredModels: data.models,
+          });
+        }
+      }
+    } catch (err) {
+      setGroqTestResult({
+        ok: false,
+        message: err instanceof Error ? err.message : "Failed to reach Groq.",
+      });
+    } finally {
+      setTestingGroq(false);
+    }
+  };
 
   const updateStage = (key: StageKey, patch: Partial<StageState>) => {
     setStages((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
@@ -536,17 +603,44 @@ export const StageAiProviderPanel: React.FC<{
                       <span>
                         API Key {st.hasApiKey ? `(saved: ${st.apiKeyPreview})` : "(optional for local)"}
                       </span>
-                      <input
-                        type="password"
-                        value={st.apiKey}
-                        onChange={(e) => updateStage(key, { apiKey: e.target.value })}
-                        placeholder={
-                          st.hasApiKey
-                            ? "Leave blank to keep saved key"
-                            : "API key (optional for Ollama / Kokoro / Edge-TTS)"
-                        }
-                        className="w-full rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
-                      />
+                      <div className="flex gap-1.5">
+                        <input
+                          type="password"
+                          value={st.apiKey}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateStage(key, {
+                              apiKey: val,
+                              enabled: val.trim().length > 0 ? true : st.enabled,
+                            });
+                          }}
+                          placeholder={
+                            st.hasApiKey
+                              ? "Leave blank to keep saved key"
+                              : "API key (optional for Ollama / Kokoro / Edge-TTS)"
+                          }
+                          className="flex-1 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        />
+                        {(st.preset === "groq" || st.baseUrl.includes("api.groq.com")) && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={testingGroq}
+                            onClick={() => void handleTestGroq(key)}
+                          >
+                            {testingGroq ? "Testing..." : "Test Groq Connection"}
+                          </Button>
+                        )}
+                      </div>
+                      {groqTestResult && (st.preset === "groq" || st.baseUrl.includes("api.groq.com")) && (
+                        <div
+                          className={`text-[11px] font-medium ${
+                            groqTestResult.ok ? "text-emerald-400" : "text-rose-400"
+                          }`}
+                        >
+                          {groqTestResult.message}
+                        </div>
+                      )}
                     </label>
 
                     <div className="text-[11px] text-muted space-y-1">

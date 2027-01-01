@@ -8,6 +8,13 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  GROQ_ACTIVE_CHAT_MODELS,
+  GROQ_DEFAULT_FAST_MODEL,
+  GROQ_DEFAULT_STT_MODEL,
+  formatGroqErrorMessage,
+  migrateDeprecatedGroqModel,
+} from "./desktop-app/src/lib/groqModels.ts";
+import {
   classifyToolRisk,
   isApprovalUtterance,
   isProtectedSystemPath,
@@ -129,11 +136,7 @@ interface VoicePrefs {
   allowedRoots?: string[];
 }
 
-const GROQ_CHAT_MODELS = [
-  "openai/gpt-oss-120b",
-  "openai/gpt-oss-20b",
-  "qwen/qwen3.8-27b",
-] as const;
+const GROQ_CHAT_MODELS = GROQ_ACTIVE_CHAT_MODELS;
 
 const VOICE_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const ALLOWED_AUDIO_MIMES = new Set([
@@ -161,6 +164,46 @@ function normalizeV1Base(baseUrl: string): string {
 }
 
 const CUSTOM_AI_PATH = path.join(__dirname, "logs", "custom_ai_providers.json");
+const PROVIDER_CONFIG_PATH = path.join(__dirname, "logs", "provider_config.json");
+
+interface ProviderConfigFile {
+  activeProvider?: string;
+  groqApiKey?: string;
+  groqModel?: string;
+  groqSttModel?: string;
+  updatedAt?: string;
+}
+
+function loadProviderConfig(): ProviderConfigFile {
+  try {
+    if (!fs.existsSync(PROVIDER_CONFIG_PATH)) return {};
+    const parsed = JSON.parse(fs.readFileSync(PROVIDER_CONFIG_PATH, "utf8")) as ProviderConfigFile;
+    if (parsed.groqModel) {
+      parsed.groqModel = migrateDeprecatedGroqModel(parsed.groqModel, GROQ_DEFAULT_FAST_MODEL).model;
+    }
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+function saveProviderConfig(patch: Partial<ProviderConfigFile>): ProviderConfigFile {
+  const next: ProviderConfigFile = {
+    ...loadProviderConfig(),
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  if (next.groqModel) {
+    next.groqModel = migrateDeprecatedGroqModel(next.groqModel, GROQ_DEFAULT_FAST_MODEL).model;
+  }
+  try {
+    fs.mkdirSync(path.dirname(PROVIDER_CONFIG_PATH), { recursive: true });
+    fs.writeFileSync(PROVIDER_CONFIG_PATH, JSON.stringify(next, null, 2), "utf8");
+  } catch {
+    // ignore disk errors
+  }
+  return next;
+}
 
 type AiStageKey = "chat" | "cleanup" | "stt" | "tts";
 
@@ -219,14 +262,22 @@ function loadCustomAiConfig(): CustomAiProvidersConfig {
   try {
     if (!fs.existsSync(CUSTOM_AI_PATH)) return defaults;
     const raw = JSON.parse(fs.readFileSync(CUSTOM_AI_PATH, "utf8")) as Partial<CustomAiProvidersConfig>;
-    const mergeStage = (def: CustomStageConfig, inc?: Partial<CustomStageConfig>): CustomStageConfig => ({
-      enabled: typeof inc?.enabled === "boolean" ? inc.enabled : def.enabled,
-      preset: typeof inc?.preset === "string" && inc.preset.trim() ? inc.preset.trim().slice(0, 40) : def.preset,
-      baseUrl: typeof inc?.baseUrl === "string" ? inc.baseUrl.trim().slice(0, 300) : def.baseUrl,
-      apiKey: typeof inc?.apiKey === "string" ? inc.apiKey.trim().slice(0, 500) : def.apiKey,
-      model: typeof inc?.model === "string" ? inc.model.trim().slice(0, 160) : def.model,
-      voice: typeof inc?.voice === "string" ? inc.voice.trim().slice(0, 80) : def.voice,
-    });
+    const mergeStage = (def: CustomStageConfig, inc?: Partial<CustomStageConfig>): CustomStageConfig => {
+      const preset = typeof inc?.preset === "string" && inc.preset.trim() ? inc.preset.trim().slice(0, 40) : def.preset;
+      const baseUrl = typeof inc?.baseUrl === "string" ? inc.baseUrl.trim().slice(0, 300) : def.baseUrl;
+      let model = typeof inc?.model === "string" ? inc.model.trim().slice(0, 160) : def.model;
+      if (preset === "groq" || baseUrl.includes("api.groq.com")) {
+        model = migrateDeprecatedGroqModel(model, GROQ_DEFAULT_FAST_MODEL).model;
+      }
+      return {
+        enabled: typeof inc?.enabled === "boolean" ? inc.enabled : def.enabled,
+        preset,
+        baseUrl,
+        apiKey: typeof inc?.apiKey === "string" ? inc.apiKey.trim().slice(0, 500) : def.apiKey,
+        model,
+        voice: typeof inc?.voice === "string" ? inc.voice.trim().slice(0, 80) : def.voice,
+      };
+    };
     return {
       chat: mergeStage(defaults.chat, raw.chat),
       cleanup: mergeStage(defaults.cleanup, raw.cleanup),
@@ -257,10 +308,26 @@ function sanitizeCustomAiForClient(cfg: CustomAiProvidersConfig) {
 }
 
 function getRuntimeConfig() {
-  const groqApiKey = (process.env.GROQ_API_KEY ?? "").trim();
+  const envGroq = (process.env.GROQ_API_KEY ?? "").trim();
+  let fileGroq = "";
+  if (!envGroq) {
+    const pCfg = loadProviderConfig();
+    if (pCfg.groqApiKey) {
+      fileGroq = pCfg.groqApiKey.trim();
+    } else {
+      const cCfg = loadCustomAiConfig();
+      for (const st of [cCfg.chat, cCfg.stt, cCfg.cleanup] as const) {
+        if ((st.preset === "groq" || st.baseUrl.includes("api.groq.com")) && st.apiKey) {
+          fileGroq = st.apiKey.trim();
+          break;
+        }
+      }
+    }
+  }
+  const groqApiKey = envGroq || fileGroq;
   return {
     groqApiKey,
-    whisperModel: readOptionalEnv("WHISPER_MODEL", DEFAULT_WHISPER_MODEL),
+    whisperModel: readOptionalEnv("WHISPER_MODEL", GROQ_DEFAULT_STT_MODEL),
     kokoroVoice: readOptionalEnv("KOKORO_VOICE", DEFAULT_KOKORO_VOICE),
     ollamaBaseUrl: readOptionalEnv("OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL),
     ollamaModel: readOptionalEnv("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL),
@@ -591,14 +658,44 @@ app.post(
         : typeof inc.apiKey === "string" && inc.apiKey.trim().length > 0
           ? inc.apiKey.trim().slice(0, 500)
           : prev.apiKey;
+      const preset = typeof inc.preset === "string" && inc.preset.trim() ? inc.preset.trim().slice(0, 40) : prev.preset;
+      const baseUrl = typeof inc.baseUrl === "string" ? inc.baseUrl.trim().slice(0, 300) : prev.baseUrl;
+      let model = typeof inc.model === "string" ? inc.model.trim().slice(0, 160) : prev.model;
+      const isGroq = preset === "groq" || baseUrl.includes("api.groq.com");
+      if (isGroq && st !== "stt") {
+        model = migrateDeprecatedGroqModel(model, GROQ_DEFAULT_FAST_MODEL).model;
+      }
+      // Auto-enable when user supplies an API key for a stage
+      const enabled =
+        typeof inc.enabled === "boolean"
+          ? inc.enabled || (newKey.length > 0 && isGroq && !prev.enabled)
+          : prev.enabled || newKey.length > 0;
       next[st] = {
-        enabled: typeof inc.enabled === "boolean" ? inc.enabled : prev.enabled,
-        preset: typeof inc.preset === "string" && inc.preset.trim() ? inc.preset.trim().slice(0, 40) : prev.preset,
-        baseUrl: typeof inc.baseUrl === "string" ? inc.baseUrl.trim().slice(0, 300) : prev.baseUrl,
+        enabled,
+        preset,
+        baseUrl: isGroq && !baseUrl ? "https://api.groq.com/openai/v1" : baseUrl,
         apiKey: newKey,
-        model: typeof inc.model === "string" ? inc.model.trim().slice(0, 160) : prev.model,
+        model,
         voice: typeof inc.voice === "string" ? inc.voice.trim().slice(0, 80) : prev.voice,
       };
+      if (isGroq && newKey) {
+        saveProviderConfig({
+          activeProvider: "groq",
+          groqApiKey: newKey,
+          groqModel: st === "chat" ? model : undefined,
+          groqSttModel: st === "stt" ? model : undefined,
+        });
+        if (!next.chat.enabled && !next.chat.apiKey) {
+          next.chat = {
+            enabled: true,
+            preset: "groq",
+            baseUrl: "https://api.groq.com/openai/v1",
+            apiKey: newKey,
+            model: GROQ_DEFAULT_FAST_MODEL,
+            voice: next.chat.voice,
+          };
+        }
+      }
     }
     try {
       fs.mkdirSync(path.dirname(CUSTOM_AI_PATH), { recursive: true });
@@ -606,6 +703,73 @@ app.post(
       res.json({ ok: true, config: sanitizeCustomAiForClient(next) });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : "Failed to save custom AI config." });
+    }
+  },
+);
+
+app.post(
+  "/api/groq/test",
+  express.json({ limit: "32kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { apiKey?: string; save?: boolean; model?: string };
+    const cfg = getRuntimeConfig();
+    const apiKey = (body.apiKey ?? "").trim() || cfg.groqApiKey;
+    if (!apiKey) {
+      res.status(400).json({ ok: false, error: "Enter a Groq API key (gsk_...) first." });
+      return;
+    }
+    try {
+      const upstream = await fetch("https://api.groq.com/openai/v1/models", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!upstream.ok) {
+        let detail = "";
+        try {
+          const errJ = (await upstream.json()) as { error?: { message?: string } };
+          detail = errJ?.error?.message ?? "";
+        } catch {
+          // ignore
+        }
+        res.status(upstream.status).json({
+          ok: false,
+          error: formatGroqErrorMessage(upstream.status, detail),
+        });
+        return;
+      }
+      const data = (await upstream.json()) as { data?: Array<{ id?: string }> };
+      const models = (data.data ?? []).map((m) => m.id ?? "").filter(Boolean);
+      if (body.save) {
+        const chosenModel = migrateDeprecatedGroqModel(body.model, GROQ_DEFAULT_FAST_MODEL).model;
+        saveProviderConfig({
+          activeProvider: "groq",
+          groqApiKey: apiKey,
+          groqModel: chosenModel,
+          groqSttModel: GROQ_DEFAULT_STT_MODEL,
+        });
+        const cur = loadCustomAiConfig();
+        cur.chat = {
+          enabled: true,
+          preset: "groq",
+          baseUrl: "https://api.groq.com/openai/v1",
+          apiKey,
+          model: chosenModel,
+          voice: cur.chat.voice,
+        };
+        fs.mkdirSync(path.dirname(CUSTOM_AI_PATH), { recursive: true });
+        fs.writeFileSync(CUSTOM_AI_PATH, JSON.stringify(cur, null, 2), "utf8");
+      }
+      res.json({
+        ok: true,
+        modelCount: models.length,
+        models: models.slice(0, 25),
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? `Network error reaching Groq: ${err.message}` : "Failed to reach Groq.",
+      });
     }
   },
 );
@@ -2776,11 +2940,19 @@ app.post(
 
     const customAi = loadCustomAiConfig();
     const customChatReady = customAi.chat.enabled && customAi.chat.baseUrl.length > 0 && customAi.chat.model.length > 0;
+    const reqProvider = typeof body.provider === "string" ? body.provider.trim() : "";
+    const reqBaseUrl = typeof body.baseUrl === "string" ? body.baseUrl.trim() : "";
+    const reqApiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    const reqModel = typeof body.model === "string" ? body.model.trim() : "";
+    const effectiveGroqKey =
+      cfg.groqApiKey ||
+      ((reqProvider === "groq" || reqBaseUrl.includes("api.groq.com") || reqApiKey.startsWith("gsk_")) ? reqApiKey : "");
+    const reqFallbackReady = Boolean(reqBaseUrl && reqModel && (reqApiKey || reqBaseUrl.includes("127.0.0.1") || reqBaseUrl.includes("localhost")));
 
-    if (!cfg.groqApiKey && !customChatReady) {
+    if (!effectiveGroqKey && !customChatReady && !reqFallbackReady) {
       res.status(503).json({
         error:
-          "Neither GROQ_API_KEY nor a Custom Chat AI provider is configured. Add GROQ_API_KEY or enable a Custom AI provider.",
+          "Missing API Key: Neither GROQ_API_KEY nor a Custom Chat AI provider is configured. Enter your Groq API key (gsk_...) in Settings & Vault.",
         code: "missing_api_key",
       });
       return;
@@ -2859,22 +3031,41 @@ RULES:
     };
     const candidates: ChatCandidate[] = [];
     if (customChatReady) {
+      const isGroqCustom = customAi.chat.preset === "groq" || customAi.chat.baseUrl.includes("api.groq.com");
+      const safeModel = isGroqCustom
+        ? migrateDeprecatedGroqModel(customAi.chat.model, GROQ_DEFAULT_FAST_MODEL).model
+        : customAi.chat.model;
       candidates.push({
-        label: "Custom AI",
+        label: isGroqCustom ? "Groq" : "Custom AI",
         endpoint: `${normalizeV1Base(customAi.chat.baseUrl)}/chat/completions`,
-        apiKey: customAi.chat.apiKey,
-        model: customAi.chat.model,
+        apiKey: customAi.chat.apiKey || effectiveGroqKey,
+        model: safeModel,
+        isFallback: false,
+      });
+    } else if (reqFallbackReady) {
+      const isGroqReq = reqProvider === "groq" || reqBaseUrl.includes("api.groq.com");
+      const safeModel = isGroqReq
+        ? migrateDeprecatedGroqModel(reqModel, GROQ_DEFAULT_FAST_MODEL).model
+        : reqModel;
+      candidates.push({
+        label: isGroqReq ? "Groq" : "Custom AI",
+        endpoint: `${normalizeV1Base(reqBaseUrl)}/chat/completions`,
+        apiKey: reqApiKey || effectiveGroqKey,
+        model: safeModel,
         isFallback: false,
       });
     }
-    if (cfg.groqApiKey) {
+    if (effectiveGroqKey) {
       for (let gi = 0; gi < GROQ_CHAT_MODELS.length; gi += 1) {
+        if (candidates.some((c) => c.label === "Groq" && c.model === GROQ_CHAT_MODELS[gi])) {
+          continue;
+        }
         candidates.push({
           label: "Groq",
           endpoint: "https://api.groq.com/openai/v1/chat/completions",
-          apiKey: cfg.groqApiKey,
+          apiKey: effectiveGroqKey,
           model: GROQ_CHAT_MODELS[gi],
-          isFallback: customChatReady || gi > 0,
+          isFallback: candidates.length > 0,
         });
       }
     }
@@ -2936,7 +3127,7 @@ RULES:
           });
 
           if (!upstream.ok) {
-            lastStatus = upstream.status === 401 ? 401 : 502;
+            lastStatus = upstream.status === 401 || upstream.status === 403 || upstream.status === 429 ? upstream.status : 502;
             let detail = `HTTP ${upstream.status}`;
             try {
               const errJson = (await upstream.json()) as {
@@ -2948,7 +3139,46 @@ RULES:
             } catch {
               // Keep HTTP status detail.
             }
-            lastError = `${cand.label} (${model}) failed: ${detail}`;
+            // If tool-calling returned 400 on round 0, retry plain chat completion without tools
+            if (!isAnthropic && upstream.status === 400 && round === 0) {
+              try {
+                const plainResp = await fetch(actualEndpoint, {
+                  method: "POST",
+                  headers,
+                  body: JSON.stringify({
+                    model,
+                    messages: workingMessages,
+                    temperature: 0.3,
+                    max_tokens: 1024,
+                  }),
+                  signal: AbortSignal.timeout(30000),
+                });
+                if (plainResp.ok) {
+                  const pData = (await plainResp.json()) as {
+                    choices?: Array<{
+                      message?: {
+                        content?: string | null;
+                        reasoning_content?: string | null;
+                        reasoning?: string | null;
+                      };
+                    }>;
+                    model?: string;
+                  };
+                  const pMsg = pData.choices?.[0]?.message;
+                  const pText = (pMsg?.content || pMsg?.reasoning_content || pMsg?.reasoning || "").trim();
+                  if (pText) {
+                    finalReply = pText;
+                    finalModel = pData.model ?? model;
+                    break;
+                  }
+                }
+              } catch {
+                // Fall through to formatted error
+              }
+            }
+            lastError = cand.label === "Groq"
+              ? formatGroqErrorMessage(upstream.status, detail, model)
+              : `${cand.label} (${model}) failed: ${detail}`;
             break;
           }
 
@@ -2990,6 +3220,8 @@ RULES:
               message?: {
                 role?: string;
                 content?: string | null;
+                reasoning_content?: string | null;
+                reasoning?: string | null;
                 tool_calls?: Array<{
                   id: string;
                   type?: string;
@@ -3067,7 +3299,40 @@ RULES:
             continue;
           }
 
-          finalReply = (msg?.content ?? "").trim();
+          finalReply = (msg?.content || msg?.reasoning_content || msg?.reasoning || "").trim();
+          // If model returned empty text on tool-enabled call, retry plain chat completion without tools
+          if (!finalReply && round === 0) {
+            try {
+              const plainResp = await fetch(actualEndpoint, {
+                method: "POST",
+                headers,
+                body: JSON.stringify({
+                  model,
+                  messages: workingMessages,
+                  temperature: 0.3,
+                  max_tokens: 1024,
+                }),
+                signal: AbortSignal.timeout(30000),
+              });
+              if (plainResp.ok) {
+                const pData = (await plainResp.json()) as {
+                  choices?: Array<{
+                    message?: {
+                      content?: string | null;
+                      reasoning_content?: string | null;
+                      reasoning?: string | null;
+                    };
+                  }>;
+                  model?: string;
+                };
+                const pMsg = pData.choices?.[0]?.message;
+                finalReply = (pMsg?.content || pMsg?.reasoning_content || pMsg?.reasoning || "").trim();
+                if (pData.model) finalModel = pData.model;
+              }
+            } catch {
+              // ignore
+            }
+          }
           break;
         }
 

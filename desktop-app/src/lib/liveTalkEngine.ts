@@ -21,22 +21,54 @@ export const DEFAULT_TRIGGER_PHRASES: string[] = [
 
 export const ACCENT_PROOF_TRIGGER_VARIANTS: string[] = [
   "over and out",
+  "over out",
   "over & out",
   "over an out",
   "over in out",
   "over n out",
   "over end out",
-  "overandout",
   "over on out",
+  "over at out",
+  "over it out",
+  "over and now",
+  "over and our",
+  "over an hour",
   "over and loud",
-  "over out",
+  "over and of",
+  "overandout",
+  "all over and out",
+  "aur and out",
   "ओवर एंड आउट",
+  "ओवर आउट",
   "ओवर एन्ड आउट",
   "ओवर इन आउट",
   "ઓવર એન્ડ આઉટ",
+  "ઓવર આઉટ",
   "ઓવર અન્ડ આઉટ",
   "ઓવર ઇન આઉટ",
 ];
+
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      if (a[i - 1] === b[j - 1]) {
+        dp[j] = prev;
+      } else {
+        dp[j] = 1 + Math.min(prev, dp[j], dp[j - 1]);
+      }
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
 
 export const DEFAULT_LIVE_TALK_PREFS: LiveTalkPrefs = {
   mode: "over_and_out",
@@ -240,6 +272,35 @@ export function matchOverAndOutTrigger(
         };
       }
       return { matched: false, strippedText: "", matchedTrigger: phrase };
+    }
+  }
+
+  // Lightweight Levenshtein fuzzy check (edit distance <= 2) on trailing 2-4 words
+  // against "over and out" or "over out" for fast/slurred speech
+  const normWords = normalizedFull.split(" ").filter(Boolean);
+  for (const wordCount of [4, 3, 2]) {
+    if (normWords.length < wordCount) continue;
+    const tail = normWords.slice(-wordCount).join(" ");
+    if (tail.length < 7) continue;
+    const targets = wordCount >= 3 ? ["over and out"] : ["over out", "over and out"];
+    for (const target of targets) {
+      if (levenshteinDistance(tail, target) <= 2) {
+        const rawWords = raw.split(/\s+/);
+        if (rawWords.length > wordCount) {
+          const stripped = rawWords
+            .slice(0, rawWords.length - wordCount)
+            .join(" ")
+            .replace(/[\s.,!?;:\-–—।~"'`]+$/, "")
+            .trim();
+          if (stripped.length > 0) {
+            return {
+              matched: true,
+              strippedText: stripped,
+              matchedTrigger: target,
+            };
+          }
+        }
+      }
     }
   }
 

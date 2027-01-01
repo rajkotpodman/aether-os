@@ -898,6 +898,25 @@ export const AssistantPage: React.FC = () => {
       chatAbortRef.current = controller;
 
       try {
+        let localProviderPatch: Record<string, string> = {};
+        try {
+          const cached = window.localStorage.getItem("speakoflow.customAiProviders.v1");
+          if (cached) {
+            const parsed = JSON.parse(cached) as {
+              chat?: { enabled?: boolean; preset?: string; baseUrl?: string; model?: string };
+            };
+            if (parsed.chat?.enabled && parsed.chat.baseUrl && parsed.chat.model) {
+              localProviderPatch = {
+                provider: parsed.chat.preset || "",
+                baseUrl: parsed.chat.baseUrl,
+                model: parsed.chat.model,
+              };
+            }
+          }
+        } catch {
+          // ignore
+        }
+
         const resp = await fetch("/api/assistant/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -907,6 +926,7 @@ export const AssistantPage: React.FC = () => {
             history: priorHistory,
             preferredLanguage: effectiveLang,
             languageLock: liveTalkPrefsRef.current.languageLock,
+            ...localProviderPatch,
           }),
         });
         const contentType = resp.headers.get("content-type") ?? "";
@@ -926,9 +946,17 @@ export const AssistantPage: React.FC = () => {
             error?: string;
           };
           if (!resp.ok || !data.reply) {
-            setAskError(
-              data.error || `Groq request failed (HTTP ${resp.status}).`,
-            );
+            const errText = data.error || `Groq request failed (HTTP ${resp.status}).`;
+            setAskError(errText);
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `err-${Date.now()}`,
+                role: "assistant",
+                content: `⚠️ ${errText}`,
+                model: "error",
+              },
+            ]);
             askingRef.current = false;
             setAsking(false);
             if (continuousRef.current) {
@@ -1327,7 +1355,7 @@ export const AssistantPage: React.FC = () => {
                   triggerRes.matchedTrigger,
                 );
               }
-            }, 350);
+            }, 200);
           }
         }
       };
@@ -2267,6 +2295,28 @@ export const AssistantPage: React.FC = () => {
                             {tp}
                           </span>
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const hasShort = liveTalkPrefs.triggerPhrases.includes("over out");
+                            const shortList = ["over out", "ok send", "done"];
+                            const nextPhrases = hasShort
+                              ? liveTalkPrefs.triggerPhrases.filter((p) => !shortList.includes(p))
+                              : Array.from(new Set([...liveTalkPrefs.triggerPhrases, ...shortList]));
+                            const next = saveLiveTalkPrefs({ triggerPhrases: nextPhrases });
+                            setLiveTalkPrefs(next);
+                          }}
+                          className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                            liveTalkPrefs.triggerPhrases.includes("over out")
+                              ? "border-accent/50 bg-accent/15 text-accent"
+                              : "border-hairline bg-surface text-muted hover:text-ink"
+                          }`}
+                          title="Toggle ultra-short triggers: over out, ok send, done"
+                        >
+                          {liveTalkPrefs.triggerPhrases.includes("over out")
+                            ? "Short Triggers: ON"
+                            : "+ Short Triggers (over out / ok send / done)"}
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

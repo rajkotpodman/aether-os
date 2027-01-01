@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { loadGatewayPrefs, saveGatewayPrefs } from "@/lib/openaiGateway";
+import { GROQ_ACTIVE_CHAT_MODELS, GROQ_DEFAULT_FAST_MODEL } from "@/lib/groqModels";
 import { useSettings } from "@/hooks/useSettings";
 import { useModelSlots } from "@/components/shell/useModelSlots";
 import { useNavigation } from "@/components/shell/navigation";
@@ -27,6 +28,10 @@ export const SettingsVaultPage: React.FC = () => {
   );
   const [gwPrefs, setGwPrefs] = useState(() => loadGatewayPrefs());
   const [gwRunning, setGwRunning] = useState(false);
+  const [groqKeyInput, setGroqKeyInput] = useState("");
+  const [groqModel, setGroqModel] = useState(GROQ_DEFAULT_FAST_MODEL);
+  const [groqTesting, setGroqTesting] = useState(false);
+  const [groqStatus, setGroqStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     void fetch("/api/gateway/status")
@@ -61,6 +66,54 @@ export const SettingsVaultPage: React.FC = () => {
       // offline
     }
     toast.success(next.enabled ? `Local OpenAI Gateway enabled on 127.0.0.1:${next.port}` : "Local OpenAI Gateway disabled");
+  };
+
+  const handleTestAndSaveGroq = async () => {
+    setGroqTesting(true);
+    setGroqStatus(null);
+    try {
+      const resp = await fetch("/api/groq/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: groqKeyInput.trim(),
+          save: true,
+          model: groqModel,
+        }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        modelCount?: number;
+        error?: string;
+      };
+      if (!resp.ok || !data.ok) {
+        setGroqStatus({ ok: false, text: data.error || `HTTP ${resp.status}` });
+      } else {
+        setGroqStatus({
+          ok: true,
+          text: `Connected — ${data.modelCount ?? 0} active models (saved & activated)`,
+        });
+        if (groqKeyInput.trim()) {
+          try {
+            window.localStorage.setItem(
+              "aether_groq_fallback_v1",
+              JSON.stringify({ model: groqModel, hasKey: true }),
+            );
+          } catch {
+            // ignore
+          }
+          setGroqKeyInput("");
+        }
+        toast.success(`Groq connected (${data.modelCount ?? 0} active models)`);
+      }
+    } catch (err) {
+      setGroqStatus({
+        ok: false,
+        text: err instanceof Error ? err.message : "Failed to reach Groq.",
+      });
+    } finally {
+      setGroqTesting(false);
+    }
   };
 
   const themePref = (settings?.theme ?? "dark") as ThemePreference;
@@ -202,6 +255,57 @@ export const SettingsVaultPage: React.FC = () => {
 
       {vaultTab === "keys" && (
         <div className="space-y-4">
+          <div className="spatial-glass rounded-2xl p-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <KeyRound className="h-4 w-4 text-accent" />
+                Groq Fast Cloud AI (Chat + Whisper STT)
+              </div>
+              {groqStatus && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    groqStatus.ok
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-rose-500/15 text-rose-400"
+                  }`}
+                >
+                  {groqStatus.text}
+                </span>
+              )}
+            </div>
+            <p className="mb-3 text-xs text-muted">
+              Enter your Groq API key (<code>gsk_...</code>) to activate two-way voice chat &amp; Whisper STT immediately. Saved strictly locally in gitignored <code>logs/provider_config.json</code>.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="password"
+                value={groqKeyInput}
+                onChange={(e) => setGroqKeyInput(e.target.value)}
+                placeholder="gsk_... (leave blank to test already-saved key)"
+                className="min-w-[240px] flex-1 rounded-xl border border-hairline bg-canvas px-3 py-2 text-xs text-ink"
+              />
+              <select
+                value={groqModel}
+                onChange={(e) => setGroqModel(e.target.value)}
+                className="rounded-xl border border-hairline bg-canvas px-3 py-2 text-xs text-ink"
+              >
+                {GROQ_ACTIVE_CHAT_MODELS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={groqTesting}
+                onClick={() => void handleTestAndSaveGroq()}
+                className="cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-medium text-on-primary disabled:opacity-50"
+              >
+                {groqTesting ? "Testing..." : "Test Groq Connection"}
+              </button>
+            </div>
+          </div>
+
           <div className="spatial-glass rounded-2xl p-5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink">

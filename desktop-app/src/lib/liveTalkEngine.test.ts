@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  formatGroqErrorMessage,
+  GROQ_DEFAULT_FAST_MODEL,
+  migrateDeprecatedGroqModel,
+} from "./groqModels.ts";
+import {
   buildLanguageLockDirective,
   DEFAULT_TRIGGER_PHRASES,
   detectLanguageSwitch,
@@ -107,6 +112,11 @@ test("Accent-proof & punctuation-proof Over and Out matcher + Indian locale mapp
     ["start ollama over an out", "start ollama"],
     ["check files over in out", "check files"],
     ["run build over n out?", "run build"],
+    ["open chrome over out", "open chrome"],
+    ["search news over an hour", "search news"],
+    ["tell me a joke over and now", "tell me a joke"],
+    ["open notepad over ad out", "open notepad"],
+    ["મારું કામ કરો ઓવર આઉટ", "મારું કામ કરો"],
     ["આ કામ કરી દે ઓવર એન્ડ આઉટ", "આ કામ કરી દે"],
   ];
 
@@ -127,4 +137,26 @@ test("Multi-pause streaming buffer merges across restarts without dropping or du
   const finalRes = processOverAndOutChunk(buf, "over and out!", DEFAULT_TRIGGER_PHRASES);
   assert.equal(finalRes.shouldDispatch, true);
   assert.equal(finalRes.dispatchedText, "open chrome and search latest AI news in a new tab");
+});
+
+test("Deprecated Groq models auto-migrate to openai/gpt-oss-20b and Groq errors format cleanly", () => {
+  const m1 = migrateDeprecatedGroqModel("llama-3.3-70b-versatile");
+  assert.equal(m1.migrated, true);
+  assert.equal(m1.model, GROQ_DEFAULT_FAST_MODEL);
+
+  const m2 = migrateDeprecatedGroqModel("llama-3.1-8b-instant");
+  assert.equal(m2.migrated, true);
+  assert.equal(m2.model, GROQ_DEFAULT_FAST_MODEL);
+
+  const m3 = migrateDeprecatedGroqModel("openai/gpt-oss-120b");
+  assert.equal(m3.migrated, false);
+  assert.equal(m3.model, "openai/gpt-oss-120b");
+
+  const err400 = formatGroqErrorMessage(400, "model decommissioned", "llama-3.3-70b-versatile");
+  assert.match(err400, /Groq API 400/);
+  assert.match(err400, /model decommissioned/);
+
+  const err401 = formatGroqErrorMessage(401, "Invalid API Key");
+  assert.match(err401, /Groq API 401/);
+  assert.match(err401, /Invalid or unauthorized API key/);
 });
