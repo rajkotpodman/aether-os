@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest a new feature, provider, or workflow improvement for SpeakoFlow
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for a new AI provider, automation tool, or UX improvement? Share it below!
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: What would you like SpeakoFlow to do?
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Why is this useful?
+      description: Describe your workflow or use case (e.g., offline model, Android call flow, Windows app automation).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / References
+      description: Optional links or similar implementations.

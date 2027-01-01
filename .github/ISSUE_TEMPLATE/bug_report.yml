@@ -1,0 +1,65 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in SpeakoFlow
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve SpeakoFlow! Please fill out the details below so we can reproduce and fix the issue quickly.
+  - type: input
+    id: version
+    attributes:
+      label: App Version / Commit
+      description: e.g., v0.3.0 installer (.exe / .msi) or local npm run dev
+      placeholder: v0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Assistant / Live Talk / Wake Word
+        - Speech-to-Text (STT)
+        - AI Cleanup / Meetings
+        - Voice (TTS / Kokoro / Edge-TTS / Custom)
+        - Models Hub / Custom API
+        - Phone & Android Bridge
+        - PC Control / Chrome / BlueStacks
+        - Installer / Window Controls
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly. Never paste real API keys or private logs.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true

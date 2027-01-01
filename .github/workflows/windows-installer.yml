@@ -1,0 +1,113 @@
+name: Windows 10/11 x64 CI & Installer
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - "v*"
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python dependencies & run ai-brain / android-bridge tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ai-brain/requirements.txt
+          cd ai-brain
+          pytest -v
+          cd ../android-bridge
+          $env:PYTHONPATH = "."
+          pytest -v tests/test_android_bridge.py
+      - name: Test Rust pc_robot crate (x86_64-pc-windows-msvc)
+        run: |
+          cd desktop-app/crates/pc-robot
+          cargo test
+
+  build-windows-installer:
+    needs: [test-and-audit]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Enable long paths (Windows)
+        shell: pwsh
+        run: |
+          New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+            -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+          git config --system core.longpaths true
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Vulkan SDK (Windows x64)
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+      - name: Install SPIRV-Headers for transcribe-cpp Vulkan build (Windows x64)
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+          Write-Host "CMAKE_PREFIX_PATH=$combined"
+      - name: Shorten Cargo target dir (Windows MAX_PATH)
+        shell: pwsh
+        run: |
+          $drive = Split-Path -Qualifier $env:GITHUB_WORKSPACE
+          $targetDir = "$drive\t"
+          New-Item -ItemType Directory -Force -Path "$targetDir\x86_64-pc-windows-msvc\release\examples", "$targetDir\x86_64-pc-windows-msvc\release\deps", "$targetDir\x86_64-pc-windows-msvc\release\build\examples", "$targetDir\x86_64-pc-windows-msvc\release\build\deps" | Out-Null
+          echo "CARGO_TARGET_DIR=$targetDir" >> $env:GITHUB_ENV
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./desktop-app/src-tauri"
+          key: windows-x64-tauri-v1
+      - name: Ensure Silero VAD v4 model is bundled for Windows mic recording
+        shell: pwsh
+        run: |
+          $vadPath = "desktop-app/src-tauri/resources/models/silero_vad_v4.onnx"
+          if (-not (Test-Path $vadPath) -or (Get-Item $vadPath).Length -lt 500000) {
+            New-Item -ItemType Directory -Force -Path "desktop-app/src-tauri/resources/models" | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/snakers4/silero-vad/raw/v4.0/files/silero_vad.onnx" -OutFile $vadPath
+          }
+          Write-Host "Silero VAD verified: $((Get-Item $vadPath).Length) bytes"
+      - name: Install frontend dependencies & build Tauri 2 x64 installer
+        working-directory: desktop-app
+        run: |
+          bun install
+          bun run tauri build --target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-installer
+          path: |
+            ${{ env.CARGO_TARGET_DIR }}/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            ${{ env.CARGO_TARGET_DIR }}/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $TAG_NAME = $env:GITHUB_REF -replace '^refs/tags/', ''
+          $BUNDLE_DIR = "$env:CARGO_TARGET_DIR\x86_64-pc-windows-msvc\release\bundle"
+          $ASSETS = @(
+            Get-ChildItem -Path "$BUNDLE_DIR\nsis\*.exe", "$BUNDLE_DIR\msi\*.msi" -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.FullName }
+          )
+          gh release view $TAG_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $TAG_NAME @ASSETS --clobber
+          } else {
+            gh release create $TAG_NAME @ASSETS --title "SpeakoFlow $TAG_NAME — Windows 10/11 AI Voice Assistant & PC Robot" --notes "Windows 10/11 x64 installer (Tauri 2 + pc_robot + ai-brain)."
+          }
