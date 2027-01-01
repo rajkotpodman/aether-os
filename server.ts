@@ -3472,9 +3472,17 @@ app.post(
       ? `${normalizeV1Base(customAi.stt.baseUrl)}/audio/transcriptions`
       : "https://api.groq.com/openai/v1/audio/transcriptions";
     const sttModels = useCustomStt
-      ? [customAi.stt.model || "whisper-1"]
-      : ["whisper-large-v3", "whisper-large-v3-turbo"];
+      ? [customAi.stt.model || GROQ_DEFAULT_STT_MODEL]
+      : [GROQ_DEFAULT_STT_MODEL, "whisper-large-v3"];
     const sttApiKey = useCustomStt ? customAi.stt.apiKey : cfg.groqApiKey;
+    const activeWakeWord = loadVoicePrefs().wakeWordModel || "jignesh";
+    const customPromptBias =
+      typeof req.query.prompt === "string" && req.query.prompt.trim()
+        ? req.query.prompt.trim().slice(0, 400)
+        : "";
+    const sttPromptBias =
+      customPromptBias ||
+      `Natural conversation in English, Hindi, or Gujarati. Keywords: ${activeWakeWord}, Jignesh, over and out, send it, go ahead, AetherOS, Chrome, n8n, Ollama.`;
 
     let lastSttError = "Transcription request failed.";
     let lastSttStatus = 502;
@@ -3484,10 +3492,7 @@ app.post(
       form.append("file", audioBlob, `recording.${ext}`);
       form.append("model", sttModel);
       form.append("temperature", "0");
-      form.append(
-        "prompt",
-        "Jignesh Kariya, SpeakoFlow, BlueStacks, Chrome, Google Search, Downloads, WhatsApp, Facebook, YouTube, Hindi, Gujarati, English voice commands.",
-      );
+      form.append("prompt", sttPromptBias);
       if (
         typeof req.query.language === "string" &&
         /^[a-z]{2,3}$/i.test(req.query.language.trim())

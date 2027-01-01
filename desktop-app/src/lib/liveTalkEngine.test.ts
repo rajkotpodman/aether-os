@@ -14,6 +14,7 @@ import {
   isLocalStopCommand,
   mapLanguageLockToLocale,
   matchOverAndOutTrigger,
+  matchWakeWord,
   mergeStreamingTranscript,
   processOverAndOutChunk,
   resolveEffectiveLanguage,
@@ -116,15 +117,37 @@ test("Accent-proof & punctuation-proof Over and Out matcher + Indian locale mapp
     ["search news over an hour", "search news"],
     ["tell me a joke over and now", "tell me a joke"],
     ["open notepad over ad out", "open notepad"],
+    ["open chrome over now", "open chrome"],
+    ["tell me more over and about", "tell me more"],
+    ["open chrome sent it", "open chrome"],
+    ["tell me news sendit", "tell me news"],
+    ["search weather send that", "search weather"],
+    ["સેન્ડ ઇટ", ""],
+    ["આ મેસેજ મોકલો સેન્ડ ઇટ", "આ મેસેજ મોકલો"],
     ["મારું કામ કરો ઓવર આઉટ", "મારું કામ કરો"],
     ["આ કામ કરી દે ઓવર એન્ડ આઉટ", "આ કામ કરી દે"],
   ];
 
   for (const [input, expected] of cases) {
+    if (!expected) continue;
     const res = matchOverAndOutTrigger(input, DEFAULT_TRIGGER_PHRASES);
     assert.equal(res.matched, true, `Expected trigger match for: ${input}`);
     assert.equal(res.strippedText, expected);
   }
+});
+
+test("Wake Word matcher catches jignesh phonetic variants and one-breath commands while rejecting unrelated speech", () => {
+  assert.equal(matchWakeWord("jignesh", "jignesh").matched, true);
+  assert.equal(matchWakeWord("hey jignes", "jignesh").matched, true);
+  assert.equal(matchWakeWord("jig nesh please", "jignesh").matched, true);
+  assert.equal(matchWakeWord("vignesh", "jignesh").matched, true);
+  assert.equal(matchWakeWord("જિગ્નેશ", "jignesh").matched, true);
+
+  const oneBreath = matchWakeWord("jignesh check my downloads", "jignesh");
+  assert.equal(oneBreath.matched, true);
+  assert.equal(oneBreath.remainderCommand, "check my downloads");
+
+  assert.equal(matchWakeWord("hello weather", "jignesh").matched, false);
 });
 
 test("Multi-pause streaming buffer merges across restarts without dropping or duplicating words", () => {

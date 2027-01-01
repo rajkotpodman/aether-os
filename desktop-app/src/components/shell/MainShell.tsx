@@ -18,6 +18,7 @@ import { useSlotDataSync } from "./slotData";
 import { useSpeechUpdateRequests } from "./speechUpdate";
 import { useAutoSelectDownloadedModel } from "./useSttStatus";
 import { acquireMicLock, getActiveMicOwner, releaseMicLock } from "@/lib/micLock";
+import { loadLiveTalkPrefs, mapLanguageLockToLocale, matchWakeWord, playWakeChime } from "@/lib/liveTalkEngine";
 
 /** Global Wake Word listener active across EVERY tab/page in the app. */
 const GlobalWakeWordListener: React.FC = () => {
@@ -63,15 +64,33 @@ const GlobalWakeWordListener: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!wakeEnabled || micBusy || typeof window === "undefined") return;
-    if (getActiveMicOwner() === "live_talk" || getActiveMicOwner() === "voice_input") return;
+    const emitWakeStatus = (
+      status: "listening" | "needs_gesture" | "paused" | "off",
+      lastHeard?: string,
+    ) => {
+      window.dispatchEvent(
+        new CustomEvent("aether:wake-status", {
+          detail: { status, lastHeard },
+        }),
+      );
+    };
+
+    if (!wakeEnabled || typeof window === "undefined") {
+      emitWakeStatus("off");
+      return;
+    }
+    if (micBusy || getActiveMicOwner() === "live_talk" || getActiveMicOwner() === "voice_input") {
+      emitWakeStatus("paused");
+      return;
+    }
     const win = window as unknown as {
       SpeechRecognition?: new () => {
         continuous: boolean;
         interimResults: boolean;
+        maxAlternatives: number;
         lang: string;
-        onresult: ((ev: { results?: ArrayLike<{ isFinal?: boolean; 0?: { transcript?: string } }> }) => void) | null;
-        onerror: (() => void) | null;
+        onresult: ((ev: { resultIndex?: number; results?: ArrayLike<{ isFinal?: boolean; length: number; [k: number]: { transcript?: string } }> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
         onend: (() => void) | null;
         start: () => void;
         stop: () => void;
@@ -79,24 +98,38 @@ const GlobalWakeWordListener: React.FC = () => {
       webkitSpeechRecognition?: new () => {
         continuous: boolean;
         interimResults: boolean;
+        maxAlternatives: number;
         lang: string;
-        onresult: ((ev: { results?: ArrayLike<{ isFinal?: boolean; 0?: { transcript?: string } }> }) => void) | null;
-        onerror: (() => void) | null;
+        onresult: ((ev: { resultIndex?: number; results?: ArrayLike<{ isFinal?: boolean; length: number; [k: number]: { transcript?: string } }> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
         onend: (() => void) | null;
         start: () => void;
         stop: () => void;
       };
     };
     const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!Ctor) return;
+    if (!Ctor) {
+      emitWakeStatus("off");
+      return;
+    }
 
     let active = true;
     let rec: InstanceType<typeof Ctor> | null = null;
+    let restartTimer: number | null = null;
+    let startedAt = 0;
+    let rapidErrors = 0;
+    let lastErr: string | null = null;
+
     const onStopForBusy = (e: Event) => {
       const detail = (e as CustomEvent<{ active?: boolean }>).detail;
       if (detail?.active) {
         active = false;
+        if (restartTimer !== null) {
+          window.clearTimeout(restartTimer);
+          restartTimer = null;
+        }
         releaseMicLock("wake_word");
+        emitWakeStatus("paused");
         if (rec) {
           try {
             rec.stop();
@@ -108,84 +141,136 @@ const GlobalWakeWordListener: React.FC = () => {
       }
     };
     window.addEventListener("speakoflow:recording-state", onStopForBusy);
-    const customPhrase = (wakeWord || "milkyway")
-      .replace(/_/g, " ")
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      .replace(/\s+/g, "\\s+");
-    // Always lock "milkyway" ("milky way" / "milkey way") alongside any custom wake word
-    const wakeRe = new RegExp(
-      `\\b(?:milky\\s*way|milkey\\s*way|${customPhrase})\\b[\\s,.:-]*(.*)`,
-      "i",
-    );
 
     const startListener = () => {
       if (!active) return;
       const owner = getActiveMicOwner();
-      if (owner === "live_talk" || owner === "voice_input") return;
+      if (owner === "live_talk" || owner === "voice_input") {
+        emitWakeStatus("paused");
+        return;
+      }
       if (!acquireMicLock("wake_word")) return;
+      if (restartTimer !== null) {
+        window.clearTimeout(restartTimer);
+        restartTimer = null;
+      }
       try {
         const r = new Ctor();
         r.continuous = true;
         r.interimResults = true;
-        r.lang = "en-US";
+        r.maxAlternatives = 5;
+        r.lang = mapLanguageLockToLocale(loadLiveTalkPrefs().languageLock);
+        startedAt = Date.now();
+        lastErr = null;
+
         r.onresult = (event) => {
           if (!active) return;
+          rapidErrors = 0;
           const results = event.results;
           if (!results || results.length === 0) return;
           const last = results[results.length - 1];
-          const transcript = (last?.[0]?.transcript ?? "").trim();
-          if (!transcript) return;
-          const m = transcript.match(wakeRe);
-          if (m) {
-            const trailingCmd = (m[1] ?? "").trim();
+          if (!last) return;
+
+          const altCount = Math.min(last.length || 1, 5);
+          const primary = (last[0]?.transcript ?? "").trim();
+          if (primary) {
+            emitWakeStatus("listening", primary);
+          }
+
+          for (let a = 0; a < altCount; a++) {
+            const transcript = (last[a]?.transcript ?? "").trim();
+            if (!transcript) continue;
+            const wakeHit = matchWakeWord(transcript, wakeWord);
+            if (wakeHit.matched) {
+              active = false;
+              releaseMicLock("wake_word");
+              playWakeChime();
+              try {
+                r.stop();
+              } catch {
+                // ignore
+              }
+              navigateRef.current("assistant");
+              window.setTimeout(() => {
+                window.dispatchEvent(
+                  new CustomEvent("speakoflow:start-live-talk", {
+                    detail: {
+                      command: wakeHit.remainderCommand,
+                      matchedAlias: wakeHit.matchedAlias,
+                    },
+                  }),
+                );
+              }, 80);
+              return;
+            }
+          }
+        };
+
+        r.onerror = (ev) => {
+          lastErr = ev?.error ?? null;
+          if (lastErr === "not-allowed" || lastErr === "service-not-allowed") {
             active = false;
             releaseMicLock("wake_word");
-            try {
-              r.stop();
-            } catch {
-              // ignore
-            }
-            navigateRef.current("assistant");
-            window.setTimeout(() => {
-              window.dispatchEvent(
-                new CustomEvent("speakoflow:start-live-talk", {
-                  detail: { command: last?.isFinal ? trailingCmd : "" },
-                }),
-              );
-            }, 90);
+            emitWakeStatus("needs_gesture");
           }
         };
-        r.onerror = () => {
-          // Ignore transient errors before user gesture
-        };
+
         r.onend = () => {
+          rec = null;
           const curOwner = getActiveMicOwner();
-          if (active && curOwner !== "live_talk" && curOwner !== "voice_input") {
-            window.setTimeout(startListener, 350);
-          } else {
+          if (!active || curOwner === "live_talk" || curOwner === "voice_input") {
             releaseMicLock("wake_word");
+            return;
           }
+          const elapsed = Date.now() - startedAt;
+          const isRapid =
+            elapsed < 400 ||
+            lastErr === "aborted" ||
+            lastErr === "audio-capture";
+          if (isRapid) {
+            rapidErrors += 1;
+            if (rapidErrors >= 3) {
+              releaseMicLock("wake_word");
+              emitWakeStatus("needs_gesture");
+              return;
+            }
+            const backoff = [500, 1000, 2000][rapidErrors - 1] ?? 2000;
+            restartTimer = window.setTimeout(startListener, backoff);
+            return;
+          }
+          rapidErrors = 0;
+          restartTimer = window.setTimeout(startListener, 400);
         };
+
         rec = r;
         r.start();
+        emitWakeStatus("listening");
       } catch {
         releaseMicLock("wake_word");
-        // Browser may require a click before SpeechRecognition.start()
+        emitWakeStatus("needs_gesture");
       }
     };
 
     startListener();
-    const onGesture = () => {
+    const onArm = () => {
+      active = true;
+      rapidErrors = 0;
       startListener();
-      window.removeEventListener("pointerdown", onGesture);
     };
+    const onGesture = () => {
+      if (active && getActiveMicOwner() !== "wake_word") {
+        startListener();
+      }
+    };
+    window.addEventListener("aether:arm-wake-word", onArm);
     window.addEventListener("pointerdown", onGesture, { once: true });
 
     return () => {
       active = false;
+      if (restartTimer !== null) window.clearTimeout(restartTimer);
       releaseMicLock("wake_word");
       window.removeEventListener("speakoflow:recording-state", onStopForBusy);
+      window.removeEventListener("aether:arm-wake-word", onArm);
       window.removeEventListener("pointerdown", onGesture);
       if (rec) {
         try {

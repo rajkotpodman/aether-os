@@ -260,6 +260,11 @@ export const AssistantPage: React.FC = () => {
   const [voicePrefs, setVoicePrefs] = useState<VoicePrefs>(DEFAULT_VOICE_PREFS);
   const [interimText, setInterimText] = useState("");
   const [overAndOutBanner, setOverAndOutBanner] = useState<string | null>(null);
+  const [wakeLiveStatus, setWakeLiveStatus] = useState<
+    "listening" | "needs_gesture" | "paused" | "off"
+  >("off");
+  const [wakeLastHeard, setWakeLastHeard] = useState<string | null>(null);
+  const wakeLastHeardTimerRef = useRef<number | null>(null);
 
   const liveTalkPrefsRef = useRef(liveTalkPrefs);
   liveTalkPrefsRef.current = liveTalkPrefs;
@@ -1173,7 +1178,7 @@ export const AssistantPage: React.FC = () => {
       const rec = new Ctor();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 3;
+      rec.maxAlternatives = 5;
       rec.lang = mapLanguageLockToLocale(liveTalkPrefsRef.current.languageLock);
       speechRecRef.current = rec;
       speechSessionStartedAtRef.current = Date.now();
@@ -1202,7 +1207,7 @@ export const AssistantPage: React.FC = () => {
           const res = results[i];
           if (!res || res.length === 0) continue;
           const primary = (res[0]?.transcript ?? "").trim();
-          const altCount = Math.min(res.length, 3);
+          const altCount = Math.min(res.length, 5);
           const alts: string[] = [];
           for (let a = 0; a < altCount; a++) {
             const altText = (res[a]?.transcript ?? "").trim();
@@ -1369,7 +1374,7 @@ export const AssistantPage: React.FC = () => {
                   triggerRes.matchedTrigger,
                 );
               }
-            }, 200);
+            }, 100);
           }
         }
       };
@@ -1520,10 +1525,11 @@ export const AssistantPage: React.FC = () => {
       return;
     }
 
-    // Prefer Live Stream (Chrome/Edge SpeechRecognition) when selected & supported;
-    // otherwise use Groq Whisper / MediaRecorder chunked STT
+    // Prefer Live Stream / Hybrid (Chrome/Edge SpeechRecognition) when selected & supported;
+    // otherwise use Groq Whisper / MediaRecorder rolling chunked STT
     if (
-      liveTalkPrefsRef.current.voiceEngine === "live_stream" &&
+      (liveTalkPrefsRef.current.voiceEngine === "live_stream" ||
+        liveTalkPrefsRef.current.voiceEngine === "hybrid") &&
       getSpeechRecognitionCtor()
     ) {
       committedBufferRef.current = promptInputRef.current.trim();
@@ -1542,7 +1548,7 @@ export const AssistantPage: React.FC = () => {
         audio: {
           channelCount: 1,
           echoCancellation: true,
-          noiseSuppression: false,
+          noiseSuppression: true,
           autoGainControl: true,
         },
       });
@@ -1787,7 +1793,7 @@ export const AssistantPage: React.FC = () => {
           let noiseFloor = 0.005;
           const activeTimeoutMs =
             liveTalkPrefsRef.current.mode === "over_and_out"
-              ? 2200
+              ? 850
               : liveTalkPrefsRef.current.silenceTimeoutMs;
           vadTimerRef.current = window.setInterval(() => {
             if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== "recording") return;
@@ -1812,7 +1818,7 @@ export const AssistantPage: React.FC = () => {
                 vadHeardSpeech = true;
               }
               silenceMs = 0;
-              if (totalMs >= 20000) {
+              if (totalMs >= 5000) {
                 if (vadTimerRef.current !== null) {
                   window.clearInterval(vadTimerRef.current);
                   vadTimerRef.current = null;
@@ -1918,8 +1924,31 @@ export const AssistantPage: React.FC = () => {
       const detail = (ev as CustomEvent<LiveTalkPrefs>).detail;
       if (detail) setLiveTalkPrefs(detail);
     };
+    const onWakeStatus = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{
+          status?: "listening" | "needs_gesture" | "paused" | "off";
+          lastHeard?: string;
+        }>
+      ).detail;
+      if (detail?.status) setWakeLiveStatus(detail.status);
+      if (detail?.lastHeard) {
+        setWakeLastHeard(detail.lastHeard);
+        if (wakeLastHeardTimerRef.current !== null) {
+          window.clearTimeout(wakeLastHeardTimerRef.current);
+        }
+        wakeLastHeardTimerRef.current = window.setTimeout(() => {
+          setWakeLastHeard(null);
+          wakeLastHeardTimerRef.current = null;
+        }, 3000);
+      }
+    };
     window.addEventListener("aether:live-talk-prefs", onPrefs);
-    return () => window.removeEventListener("aether:live-talk-prefs", onPrefs);
+    window.addEventListener("aether:wake-status", onWakeStatus);
+    return () => {
+      window.removeEventListener("aether:live-talk-prefs", onPrefs);
+      window.removeEventListener("aether:wake-status", onWakeStatus);
+    };
   }, []);
 
   // Spacebar Push-to-Talk when not typing in an input/textarea
@@ -1962,13 +1991,20 @@ export const AssistantPage: React.FC = () => {
   useEffect(() => {
     const onAutoLiveTalk = (ev: Event) => {
       const cmd = (ev as CustomEvent<{ command?: string }>).detail?.command?.trim() ?? "";
-      if (cmd.length >= 3) {
-        continuousRef.current = true;
-        setContinuousMode(true);
-        setAutoSpeak(true);
-        setVoiceStatus(`Wake word heard — running: "${cmd}"`);
-        void sendPromptText(cmd);
-        return;
+      if (cmd.length > 0) {
+        const triggerCheck = matchOverAndOutTrigger(
+          cmd,
+          liveTalkPrefsRef.current.triggerPhrases,
+        );
+        if (triggerCheck.matched) {
+          setAutoSpeak(true);
+          setVoiceStatus(`Wake word + trigger ("${triggerCheck.matchedTrigger}") — sending...`);
+          void sendPromptText(triggerCheck.strippedText);
+          return;
+        }
+        committedBufferRef.current = cmd;
+        setPromptInput(cmd);
+        setVoiceStatus(`Wake word heard — continuing Live Talk: "${cmd}"`);
       }
       if (!continuousRef.current) {
         toggleContinuousTalk();
@@ -2313,6 +2349,10 @@ export const AssistantPage: React.FC = () => {
                   </span>
                   {(
                     [
+                      {
+                        id: "hybrid",
+                        label: "Hybrid (Groq + Live)",
+                      },
                       {
                         id: "live_stream",
                         label: getSpeechRecognitionCtor()
@@ -2691,9 +2731,13 @@ export const AssistantPage: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={voicePrefs.wakeWordEnabled}
-                    onChange={(e) =>
-                      void updateVoicePrefs({ wakeWordEnabled: e.target.checked })
-                    }
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      void updateVoicePrefs({ wakeWordEnabled: checked });
+                      if (checked) {
+                        window.dispatchEvent(new CustomEvent("aether:arm-wake-word"));
+                      }
+                    }}
                     className="accent-accent"
                   />
                   <span>Wake Word:</span>
@@ -2713,10 +2757,52 @@ export const AssistantPage: React.FC = () => {
                       e.currentTarget.blur();
                     }
                   }}
-                  placeholder="milkyway (or custom name)"
-                  title="Custom wake word (milkyway always stays active too)"
+                  placeholder="jignesh, hey aether"
+                  title="Comma-separated wake words (supports fuzzy & Indian-name phonetics)"
                   className="w-36 rounded-lg border border-hairline bg-canvas px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
                 />
+                {voicePrefs.wakeWordEnabled && (
+                  <div className="inline-flex flex-wrap items-center gap-1.5">
+                    {wakeLiveStatus === "needs_gesture" ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          window.dispatchEvent(new CustomEvent("aether:arm-wake-word"))
+                        }
+                        className="cursor-pointer rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-400 hover:bg-amber-500/25"
+                      >
+                        Click to Arm Wake Word
+                      </button>
+                    ) : (
+                      <span
+                        data-testid="wake-status-pill"
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                          wakeLiveStatus === "listening"
+                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
+                            : "border-hairline bg-surface text-muted"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-1.5 w-1.5 rounded-full ${
+                            wakeLiveStatus === "listening"
+                              ? "bg-emerald-400 animate-pulse"
+                              : "bg-muted"
+                          }`}
+                        />
+                        {wakeLiveStatus === "listening"
+                          ? "Wake: Listening…"
+                          : wakeLiveStatus === "paused"
+                            ? "Wake: Paused (Live Talk)"
+                            : "Wake: Standby"}
+                      </span>
+                    )}
+                    {wakeLastHeard && (
+                      <span className="max-w-[200px] truncate rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] text-muted">
+                        Last heard: "{wakeLastHeard}"
+                      </span>
+                    )}
+                  </div>
+                )}
                 <label
                   className="inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer"
                   title="Search and manage files in Desktop, Documents, and Downloads"

@@ -1,5 +1,5 @@
 export type LiveTalkMode = "over_and_out" | "smart_vad" | "push_to_talk";
-export type VoiceRecognitionEngine = "live_stream" | "whisper_chunked";
+export type VoiceRecognitionEngine = "hybrid" | "live_stream" | "whisper_chunked";
 export type LanguageLock = "auto" | "en" | "hi" | "gu";
 export type ResolvedLanguage = "en" | "hi" | "gu";
 
@@ -30,14 +30,16 @@ export const ACCENT_PROOF_TRIGGER_VARIANTS: string[] = [
   "over on out",
   "over at out",
   "over it out",
+  "over now",
   "over and now",
   "over and our",
   "over an hour",
   "over and loud",
-  "over and of",
+  "over and about",
+  "over and off",
+  "over and all",
+  "over all out",
   "overandout",
-  "all over and out",
-  "aur and out",
   "ओवर एंड आउट",
   "ओवर आउट",
   "ओवर एन्ड आउट",
@@ -46,6 +48,21 @@ export const ACCENT_PROOF_TRIGGER_VARIANTS: string[] = [
   "ઓવર આઉટ",
   "ઓવર અન્ડ આઉટ",
   "ઓવર ઇન આઉટ",
+  "send it",
+  "sendit",
+  "sent it",
+  "send that",
+  "send this",
+  "send them",
+  "sand it",
+  "cendet",
+  "sended",
+  "send a",
+  "ok send",
+  "okay send",
+  "please send",
+  "सेंड इट",
+  "સેન્ડ ઇટ",
 ];
 
 function levenshteinDistance(a: string, b: string): number {
@@ -97,7 +114,11 @@ export function loadLiveTalkPrefs(): LiveTalkPrefs {
         ? parsed.mode
         : "over_and_out";
     const voiceEngine: VoiceRecognitionEngine =
-      parsed.voiceEngine === "whisper_chunked" ? "whisper_chunked" : "live_stream";
+      parsed.voiceEngine === "whisper_chunked"
+        ? "whisper_chunked"
+        : parsed.voiceEngine === "hybrid"
+          ? "hybrid"
+          : "live_stream";
     const silenceTimeoutMs =
       typeof parsed.silenceTimeoutMs === "number" &&
       Number.isFinite(parsed.silenceTimeoutMs)
@@ -275,16 +296,28 @@ export function matchOverAndOutTrigger(
     }
   }
 
-  // Lightweight Levenshtein fuzzy check (edit distance <= 2) on trailing 2-4 words
-  // against "over and out" or "over out" for fast/slurred speech
+  // Lightweight Levenshtein fuzzy check on trailing 1-4 words
+  // against "over and out", "over out", and "send it" for fast/slurred speech
   const normWords = normalizedFull.split(" ").filter(Boolean);
-  for (const wordCount of [4, 3, 2]) {
+  for (const wordCount of [4, 3, 2, 1]) {
     if (normWords.length < wordCount) continue;
     const tail = normWords.slice(-wordCount).join(" ");
-    if (tail.length < 7) continue;
-    const targets = wordCount >= 3 ? ["over and out"] : ["over out", "over and out"];
-    for (const target of targets) {
-      if (levenshteinDistance(tail, target) <= 2) {
+    if (tail.length < 5) continue;
+    const targets: Array<{ phrase: string; maxDist: number }> =
+      wordCount >= 3
+        ? [{ phrase: "over and out", maxDist: 2 }]
+        : wordCount === 2
+          ? [
+              { phrase: "over out", maxDist: 2 },
+              { phrase: "over and out", maxDist: 2 },
+              { phrase: "send it", maxDist: 1 },
+            ]
+          : [
+              { phrase: "overandout", maxDist: 2 },
+              { phrase: "sendit", maxDist: 1 },
+            ];
+    for (const { phrase: target, maxDist } of targets) {
+      if (levenshteinDistance(tail, target) <= maxDist) {
         const rawWords = raw.split(/\s+/);
         if (rawWords.length > wordCount) {
           const stripped = rawWords
@@ -296,7 +329,7 @@ export function matchOverAndOutTrigger(
             return {
               matched: true,
               strippedText: stripped,
-              matchedTrigger: target,
+              matchedTrigger: target === "sendit" ? "send it" : target,
             };
           }
         }
@@ -305,6 +338,151 @@ export function matchOverAndOutTrigger(
   }
 
   return { matched: false, strippedText: raw, matchedTrigger: null };
+}
+
+const JIGNESH_PHONETIC_ALIASES = [
+  "jignesh",
+  "jignes",
+  "jignash",
+  "jig nesh",
+  "dinesh",
+  "vignesh",
+  "vighnesh",
+  "gignesh",
+  "signesh",
+  "bignesh",
+  "जिग्नेश",
+  "જીગ્નેશ",
+  "જિગ્નેશ",
+];
+
+function consonantSkeleton(s: string): string {
+  return normalizeForTriggerMatch(s).replace(/[aeiou\s]/g, "");
+}
+
+/**
+ * Phonetic & fuzzy Wake Word matcher supporting comma-separated aliases,
+ * Indian-name phonetic equivalents (e.g. jignesh/jignes/vignesh/જિગ્નેશ),
+ * and one-breath trailing commands (e.g. "jignesh check my downloads").
+ */
+export function matchWakeWord(
+  transcript: string,
+  configuredWakeWord: string,
+): {
+  matched: boolean;
+  matchedAlias: string | null;
+  remainderCommand: string;
+} {
+  const raw = (transcript ?? "").trim();
+  if (!raw) {
+    return { matched: false, matchedAlias: null, remainderCommand: "" };
+  }
+
+  const configuredList = (configuredWakeWord || "milkyway")
+    .split(",")
+    .map((s) => s.replace(/_/g, " ").trim())
+    .filter(Boolean);
+
+  const aliases = new Set<string>(["milkyway", "milky way", "milkey way"]);
+  for (const item of configuredList) {
+    aliases.add(item);
+    if (normalizeForTriggerMatch(item) === "jignesh") {
+      for (const jAlias of JIGNESH_PHONETIC_ALIASES) {
+        aliases.add(jAlias);
+      }
+    }
+  }
+
+  const aliasList = Array.from(aliases).sort((a, b) => b.length - a.length);
+
+  // 1) Exact / phonetic alias boundary match anywhere in transcript
+  for (const alias of aliasList) {
+    const cleanAlias = alias.trim();
+    if (!cleanAlias) continue;
+    const isAscii = /^[a-z0-9\s]+$/i.test(cleanAlias);
+    const pattern = isAscii
+      ? `(?:^|[\\s,.;:!?]+)(${escapeRegex(cleanAlias).replace(/\\s+/g, "\\s+")})(?:$|[\\s,.;:!?]+)(.*)$`
+      : `(?:^|[\\s,.;:!?]+)(${escapeRegex(cleanAlias)})(?:$|[\\s,.;:!?।]+)(.*)$`;
+    const m = raw.match(new RegExp(pattern, "i"));
+    if (m) {
+      return {
+        matched: true,
+        matchedAlias: cleanAlias,
+        remainderCommand: (m[2] ?? "").replace(/^[\s,.;:!?-]+/, "").trim(),
+      };
+    }
+  }
+
+  // 2) Fuzzy Levenshtein (<= 2) + consonant-skeleton check on 1-2 word windows
+  const rawWords = raw.split(/\s+/).filter(Boolean);
+  for (const target of configuredList) {
+    const normTarget = normalizeForTriggerMatch(target);
+    if (normTarget.length < 4) continue;
+    const targetWordsCount = normTarget.split(" ").length;
+    const targetSkel = consonantSkeleton(normTarget);
+
+    for (let i = 0; i <= rawWords.length - targetWordsCount; i++) {
+      const windowRaw = rawWords.slice(i, i + targetWordsCount).join(" ");
+      const normWindow = normalizeForTriggerMatch(windowRaw);
+      if (normWindow.length < 4) continue;
+      const dist = levenshteinDistance(normWindow, normTarget);
+      const winSkel = consonantSkeleton(normWindow);
+      const skelClose =
+        targetSkel.length >= 3 &&
+        winSkel.length >= 3 &&
+        levenshteinDistance(winSkel, targetSkel) <= 1;
+      if (dist <= 2 && (skelClose || normWindow[0] === normTarget[0])) {
+        const remainder = rawWords
+          .slice(i + targetWordsCount)
+          .join(" ")
+          .replace(/^[\s,.;:!?-]+/, "")
+          .trim();
+        return {
+          matched: true,
+          matchedAlias: target,
+          remainderCommand: remainder,
+        };
+      }
+    }
+  }
+
+  return { matched: false, matchedAlias: null, remainderCommand: "" };
+}
+
+/**
+ * Plays a crisp 2-tone confirmation chime via Web AudioContext when Wake Word activates.
+ */
+export function playWakeChime(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    const playTone = (freq: number, startOffset: number, dur: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(0.001, now + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + startOffset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + dur + 0.02);
+    };
+    playTone(587.33, 0, 0.09);
+    playTone(880, 0.08, 0.12);
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 350);
+  } catch {
+    // ignore audio errors
+  }
 }
 
 /**
