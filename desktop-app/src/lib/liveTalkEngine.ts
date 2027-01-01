@@ -1,9 +1,11 @@
 export type LiveTalkMode = "over_and_out" | "smart_vad" | "push_to_talk";
+export type VoiceRecognitionEngine = "live_stream" | "whisper_chunked";
 export type LanguageLock = "auto" | "en" | "hi" | "gu";
 export type ResolvedLanguage = "en" | "hi" | "gu";
 
 export interface LiveTalkPrefs {
   mode: LiveTalkMode;
+  voiceEngine: VoiceRecognitionEngine;
   silenceTimeoutMs: number;
   triggerPhrases: string[];
   languageLock: LanguageLock;
@@ -17,12 +19,38 @@ export const DEFAULT_TRIGGER_PHRASES: string[] = [
   "ઓવર એન્ડ આઉટ",
 ];
 
+export const ACCENT_PROOF_TRIGGER_VARIANTS: string[] = [
+  "over and out",
+  "over & out",
+  "over an out",
+  "over in out",
+  "over n out",
+  "over end out",
+  "overandout",
+  "over on out",
+  "over and loud",
+  "over out",
+  "ओवर एंड आउट",
+  "ओवर एन्ड आउट",
+  "ओवर इन आउट",
+  "ઓવર એન્ડ આઉટ",
+  "ઓવર અન્ડ આઉટ",
+  "ઓવર ઇન આઉટ",
+];
+
 export const DEFAULT_LIVE_TALK_PREFS: LiveTalkPrefs = {
   mode: "over_and_out",
+  voiceEngine: "live_stream",
   silenceTimeoutMs: 4000,
   triggerPhrases: [...DEFAULT_TRIGGER_PHRASES],
   languageLock: "auto",
 };
+
+export function mapLanguageLockToLocale(lock: LanguageLock): string {
+  if (lock === "hi") return "hi-IN";
+  if (lock === "gu") return "gu-IN";
+  return "en-IN";
+}
 
 const STORAGE_KEY = "aether_live_talk_prefs_v1";
 
@@ -36,6 +64,8 @@ export function loadLiveTalkPrefs(): LiveTalkPrefs {
       parsed.mode === "smart_vad" || parsed.mode === "push_to_talk"
         ? parsed.mode
         : "over_and_out";
+    const voiceEngine: VoiceRecognitionEngine =
+      parsed.voiceEngine === "whisper_chunked" ? "whisper_chunked" : "live_stream";
     const silenceTimeoutMs =
       typeof parsed.silenceTimeoutMs === "number" &&
       Number.isFinite(parsed.silenceTimeoutMs)
@@ -54,7 +84,7 @@ export function loadLiveTalkPrefs(): LiveTalkPrefs {
       parsed.languageLock === "auto"
         ? parsed.languageLock
         : "auto";
-    return { mode, silenceTimeoutMs, triggerPhrases, languageLock };
+    return { mode, voiceEngine, silenceTimeoutMs, triggerPhrases, languageLock };
   } catch {
     return { ...DEFAULT_LIVE_TALK_PREFS };
   }
@@ -94,8 +124,131 @@ function escapeRegex(s: string): string {
 }
 
 /**
+ * Normalizes text for accent-proof and punctuation-proof trigger matching.
+ */
+export function normalizeForTriggerMatch(text: string): string {
+  return (text ?? "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[.,!?;:\-–—।~"'`()[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Merges an incoming streaming transcript segment onto a committed buffer
+ * while deduplicating any overlapping boundary words across restarts.
+ */
+export function mergeStreamingTranscript(
+  committed: string,
+  incoming: string,
+): string {
+  const base = (committed ?? "").trim();
+  const next = (incoming ?? "").trim();
+  if (!base) return next;
+  if (!next) return base;
+
+  const baseWords = base.split(/\s+/);
+  const nextWords = next.split(/\s+/);
+  const maxOverlap = Math.min(6, baseWords.length, nextWords.length);
+
+  for (let k = maxOverlap; k >= 1; k--) {
+    const tail = baseWords
+      .slice(-k)
+      .map((w) => normalizeForTriggerMatch(w))
+      .join(" ");
+    const head = nextWords
+      .slice(0, k)
+      .map((w) => normalizeForTriggerMatch(w))
+      .join(" ");
+    if (tail && tail === head) {
+      const remaining = nextWords.slice(k).join(" ").trim();
+      return remaining ? `${base} ${remaining}` : base;
+    }
+  }
+  return `${base} ${next}`;
+}
+
+/**
+ * Checks whether `text` ends with any configured or accent-variant trigger phrase.
+ * Returns the cleaned command text (with the trigger stripped) and the matched trigger.
+ */
+export function matchOverAndOutTrigger(
+  text: string,
+  triggerPhrases: string[] = DEFAULT_TRIGGER_PHRASES,
+): { matched: boolean; strippedText: string; matchedTrigger: string | null } {
+  const raw = (text ?? "").trim();
+  if (!raw) {
+    return { matched: false, strippedText: "", matchedTrigger: null };
+  }
+
+  const allCandidates = Array.from(
+    new Set([
+      ...triggerPhrases.map((p) => p.trim()).filter(Boolean),
+      ...ACCENT_PROOF_TRIGGER_VARIANTS,
+    ]),
+  ).sort((a, b) => b.length - a.length);
+
+  const normalizedFull = normalizeForTriggerMatch(raw);
+
+  for (const phrase of allCandidates) {
+    const normPhrase = normalizeForTriggerMatch(phrase);
+    if (!normPhrase) continue;
+
+    // Check if normalized full text ends with the normalized trigger phrase
+    if (
+      normalizedFull === normPhrase ||
+      normalizedFull.endsWith(` ${normPhrase}`)
+    ) {
+      // Strip matching trailing words/tokens from raw text
+      const phraseTokens = normPhrase.split(" ");
+      // Build a flexible regex matching those tokens separated by punctuation/whitespace/&
+      const tokenPattern = phraseTokens
+        .map((tok) =>
+          tok === "and" ? "(?:and|&|an|in|n|end|on)" : escapeRegex(tok),
+        )
+        .join("[\\s.,!?;:\\-–—।\"'`]*");
+      const tailRe = new RegExp(
+        `(?:^|[\\s.,!?;:\\-–—।~"'()\\[\\]{}]+)(?:${tokenPattern})[\\s.,!?;:\\-–—।~"'()\\[\\]{}]*$`,
+        "i",
+      );
+      const m = raw.match(tailRe);
+      if (m) {
+        const idx = raw.length - m[0].length;
+        const stripped = raw
+          .slice(0, idx)
+          .replace(/[\s.,!?;:\-–—।~"'`]+$/, "")
+          .trim();
+        return {
+          matched: stripped.length > 0,
+          strippedText: stripped,
+          matchedTrigger: phrase,
+        };
+      }
+      // Fallback: strip by word count if punctuation was unusual
+      const rawWords = raw.split(/\s+/);
+      if (rawWords.length > phraseTokens.length) {
+        const stripped = rawWords
+          .slice(0, rawWords.length - phraseTokens.length)
+          .join(" ")
+          .replace(/[\s.,!?;:\-–—।~"'`]+$/, "")
+          .trim();
+        return {
+          matched: stripped.length > 0,
+          strippedText: stripped,
+          matchedTrigger: phrase,
+        };
+      }
+      return { matched: false, strippedText: "", matchedTrigger: phrase };
+    }
+  }
+
+  return { matched: false, strippedText: raw, matchedTrigger: null };
+}
+
+/**
  * Accumulates spoken chunks in `Over and Out` mode and only dispatches when
- * trailing speech ends with a configured commit trigger phrase.
+ * trailing speech ends with a configured or accent-variant commit trigger phrase.
  */
 export function processOverAndOutChunk(
   currentBuffer: string,
@@ -107,8 +260,7 @@ export function processOverAndOutChunk(
   dispatchedText: string;
   matchedTrigger: string | null;
 } {
-  const cleanChunk = incomingChunk.trim();
-  const combined = [currentBuffer.trim(), cleanChunk].filter(Boolean).join(" ").trim();
+  const combined = mergeStreamingTranscript(currentBuffer, incomingChunk);
   if (!combined) {
     return {
       shouldDispatch: false,
@@ -118,27 +270,14 @@ export function processOverAndOutChunk(
     };
   }
 
-  const phrases = triggerPhrases
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
-
-  for (const phrase of phrases) {
-    const re = new RegExp(
-      `(?:^|[\\s,.;:!?]+)(${escapeRegex(phrase)})[\\s.!?।,]*$`,
-      "i",
-    );
-    const match = combined.match(re);
-    if (match) {
-      const idx = combined.length - match[0].length;
-      const stripped = combined.slice(0, idx).replace(/[\s,.;:!?]+$/, "").trim();
-      return {
-        shouldDispatch: stripped.length > 0,
-        nextBuffer: "",
-        dispatchedText: stripped,
-        matchedTrigger: phrase,
-      };
-    }
+  const res = matchOverAndOutTrigger(combined, triggerPhrases);
+  if (res.matched) {
+    return {
+      shouldDispatch: true,
+      nextBuffer: "",
+      dispatchedText: res.strippedText,
+      matchedTrigger: res.matchedTrigger,
+    };
   }
 
   return {

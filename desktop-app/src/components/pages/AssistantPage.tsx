@@ -11,12 +11,16 @@ import {
   isHallucinatedOrSilentTranscript,
   isLocalStopCommand,
   loadLiveTalkPrefs,
+  mapLanguageLockToLocale,
+  matchOverAndOutTrigger,
+  mergeStreamingTranscript,
   processOverAndOutChunk,
   resolveEffectiveLanguage,
   saveLiveTalkPrefs,
   type LanguageLock,
   type LiveTalkMode,
   type LiveTalkPrefs,
+  type VoiceRecognitionEngine,
 } from "@/lib/liveTalkEngine";
 import { Button } from "@/components/ui/Button";
 import { useSettings } from "@/hooks/useSettings";
@@ -141,11 +145,15 @@ function computeLocalWhisperProfile(mode: WhisperMode, whisperVolume: number) {
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
+  confidence?: number;
 }
 interface SpeechRecognitionResultLike {
-  0: SpeechRecognitionAlternativeLike;
+  isFinal?: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
 }
 interface SpeechRecognitionEventLike {
+  resultIndex?: number;
   results: ArrayLike<SpeechRecognitionResultLike>;
 }
 interface SpeechRecognitionErrorEventLike {
@@ -153,6 +161,7 @@ interface SpeechRecognitionErrorEventLike {
 }
 interface SpeechRecognitionLike {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
@@ -248,11 +257,19 @@ export const AssistantPage: React.FC = () => {
   const [ttsStatus, setTtsStatus] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voicePrefs, setVoicePrefs] = useState<VoicePrefs>(DEFAULT_VOICE_PREFS);
+  const [interimText, setInterimText] = useState("");
+  const [overAndOutBanner, setOverAndOutBanner] = useState<string | null>(null);
 
   const liveTalkPrefsRef = useRef(liveTalkPrefs);
   liveTalkPrefsRef.current = liveTalkPrefs;
   const promptInputRef = useRef(promptInput);
   promptInputRef.current = promptInput;
+  const committedBufferRef = useRef("");
+  const interimTextRef = useRef("");
+  const interimDebounceRef = useRef<number | null>(null);
+  const lastDispatchedAtRef = useRef(0);
+  const isSpeakingRef = useRef(false);
+  isSpeakingRef.current = isSpeaking;
   const peakRmsRef = useRef(0);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -281,6 +298,14 @@ export const AssistantPage: React.FC = () => {
 
   useEffect(() => {
     if (isSpeaking) {
+      // Prevent echo / self-listening while TTS is speaking
+      if (speechRecRef.current) {
+        try {
+          speechRecRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
       publishAvatarState("speaking");
     } else if (isRecording) {
       publishAvatarState("listening");
@@ -837,6 +862,9 @@ export const AssistantPage: React.FC = () => {
       askingRef.current = true;
       setAsking(true);
       setAskError(null);
+      committedBufferRef.current = "";
+      interimTextRef.current = "";
+      setInterimText("");
       setPromptInput("");
       publishAvatarState("thinking");
       if (isRealTauri()) {
@@ -1056,6 +1084,40 @@ export const AssistantPage: React.FC = () => {
     await sendPromptText(promptInput);
   };
 
+  const dispatchOverAndOutPrompt = useCallback(
+    (strippedText: string, matchedTrigger: string | null) => {
+      const now = Date.now();
+      if (now - lastDispatchedAtRef.current < 1500) return;
+      const clean = strippedText.trim();
+      if (!clean) return;
+      lastDispatchedAtRef.current = now;
+      if (interimDebounceRef.current !== null) {
+        window.clearTimeout(interimDebounceRef.current);
+        interimDebounceRef.current = null;
+      }
+      committedBufferRef.current = "";
+      interimTextRef.current = "";
+      setInterimText("");
+      setPromptInput("");
+      setOverAndOutBanner("Over & Out detected — Sending...");
+      setVoiceStatus(
+        matchedTrigger
+          ? `Over & Out ("${matchedTrigger}") detected — Sending...`
+          : "Over & Out detected — Sending...",
+      );
+      window.setTimeout(() => setOverAndOutBanner(null), 2200);
+      if (speechRecRef.current) {
+        try {
+          speechRecRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      void sendPromptText(clean);
+    },
+    [sendPromptText],
+  );
+
   const startBrowserSpeechFallback = () => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
@@ -1063,81 +1125,257 @@ export const AssistantPage: React.FC = () => {
         "Voice transcription requires GROQ_API_KEY for Groq Whisper or a browser with Web Speech API support.",
       );
       setIsRecording(false);
+      isRecordingRef.current = false;
       setVoiceStatus(null);
       return;
     }
+    if (isSpeakingRef.current) return;
     try {
       const rec = new Ctor();
-      rec.lang = "en-US";
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 3;
+      rec.lang = mapLanguageLockToLocale(liveTalkPrefsRef.current.languageLock);
       speechRecRef.current = rec;
+      isRecordingRef.current = true;
       setIsRecording(true);
-      setVoiceStatus("Listening with browser speech recognition...");
+      setVoiceStatus(
+        liveTalkPrefsRef.current.mode === "over_and_out"
+          ? `Listening continuously (${rec.lang})… say "over and out" to send`
+          : `Live Stream listening (${rec.lang})…`,
+      );
+
       rec.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript?.trim() ?? "";
-        if (isLocalStopCommand(transcript)) {
-          continuousRef.current = false;
-          setContinuousMode(false);
-          triggerImmediateStop("Stopped by voice command.");
-          return;
-        }
-        if (isHallucinatedOrSilentTranscript(transcript)) {
-          if (continuousRef.current) {
-            setVoiceStatus("Live Talk: listening...");
-            window.setTimeout(() => {
-              if (continuousRef.current) void startVoiceRef.current();
-            }, 200);
-          } else {
-            setVoiceStatus("No speech detected. Try again.");
+        if (isSpeakingRef.current) return;
+        const results = event.results;
+        if (!results || results.length === 0) return;
+
+        let finalizedThisEvent = "";
+        let latestInterim = "";
+        const interimAlts: string[] = [];
+        const finalAlts: string[] = [];
+        const startIdx = typeof event.resultIndex === "number" ? event.resultIndex : 0;
+
+        for (let i = startIdx; i < results.length; i++) {
+          const res = results[i];
+          if (!res || res.length === 0) continue;
+          const primary = (res[0]?.transcript ?? "").trim();
+          const altCount = Math.min(res.length, 3);
+          const alts: string[] = [];
+          for (let a = 0; a < altCount; a++) {
+            const altText = (res[a]?.transcript ?? "").trim();
+            if (altText) alts.push(altText);
           }
-          return;
-        }
-        if (continuousRef.current) {
-          if (liveTalkPrefsRef.current.mode === "over_and_out") {
-            const res = processOverAndOutChunk(
-              promptInputRef.current,
-              transcript,
-              liveTalkPrefsRef.current.triggerPhrases,
-            );
-            if (res.shouldDispatch) {
-              setPromptInput("");
-              setVoiceStatus(`Trigger "${res.matchedTrigger}" heard — sending...`);
-              void sendPromptText(res.dispatchedText);
-            } else {
-              setPromptInput(res.nextBuffer);
-              setVoiceStatus("Buffer updated — say 'over and out' to send.");
-              window.setTimeout(() => {
-                if (continuousRef.current) void startVoiceRef.current();
-              }, 150);
+
+          // Local Stop-Word Intercept across all 3 alternatives
+          if (alts.some((alt) => isLocalStopCommand(alt))) {
+            continuousRef.current = false;
+            setContinuousMode(false);
+            committedBufferRef.current = "";
+            interimTextRef.current = "";
+            setInterimText("");
+            triggerImmediateStop("Stopped by voice command.");
+            return;
+          }
+
+          if (res.isFinal) {
+            // Pick an alternative that matches a trigger cleanly if primary missed it
+            let chosen = primary;
+            if (liveTalkPrefsRef.current.mode === "over_and_out") {
+              for (const alt of alts) {
+                if (
+                  matchOverAndOutTrigger(
+                    alt,
+                    liveTalkPrefsRef.current.triggerPhrases,
+                  ).matched
+                ) {
+                  chosen = alt;
+                  break;
+                }
+              }
+            }
+            if (chosen) {
+              finalizedThisEvent = mergeStreamingTranscript(
+                finalizedThisEvent,
+                chosen,
+              );
+              finalAlts.push(...alts);
             }
           } else {
-            setVoiceStatus(`Heard: "${transcript}" — sending...`);
-            void sendPromptText(transcript);
+            if (primary) {
+              latestInterim = mergeStreamingTranscript(latestInterim, primary);
+              interimAlts.push(...alts);
+            }
           }
-        } else {
-          setPromptInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-          setVoiceStatus("Voice inserted into input box.");
+        }
+
+        if (finalizedThisEvent) {
+          if (interimDebounceRef.current !== null) {
+            window.clearTimeout(interimDebounceRef.current);
+            interimDebounceRef.current = null;
+          }
+          const hasTriggerInFinal =
+            liveTalkPrefsRef.current.mode === "over_and_out" &&
+            (matchOverAndOutTrigger(
+              finalizedThisEvent,
+              liveTalkPrefsRef.current.triggerPhrases,
+            ).matched ||
+              finalAlts.some(
+                (alt) =>
+                  matchOverAndOutTrigger(
+                    alt,
+                    liveTalkPrefsRef.current.triggerPhrases,
+                  ).matched,
+              ));
+
+          if (!hasTriggerInFinal && isHallucinatedOrSilentTranscript(finalizedThisEvent)) {
+            return;
+          }
+
+          const merged = mergeStreamingTranscript(
+            committedBufferRef.current,
+            finalizedThisEvent,
+          );
+          committedBufferRef.current = merged;
+          interimTextRef.current = "";
+          setInterimText("");
+          setPromptInput(merged);
+
+          if (liveTalkPrefsRef.current.mode === "over_and_out") {
+            let matchRes = matchOverAndOutTrigger(
+              merged,
+              liveTalkPrefsRef.current.triggerPhrases,
+            );
+            if (!matchRes.matched) {
+              for (const alt of finalAlts) {
+                const candidate = mergeStreamingTranscript(
+                  committedBufferRef.current.slice(
+                    0,
+                    Math.max(0, committedBufferRef.current.length - finalizedThisEvent.length),
+                  ),
+                  alt,
+                );
+                const altMatch = matchOverAndOutTrigger(
+                  candidate,
+                  liveTalkPrefsRef.current.triggerPhrases,
+                );
+                if (altMatch.matched) {
+                  matchRes = altMatch;
+                  break;
+                }
+              }
+            }
+            if (matchRes.matched) {
+              dispatchOverAndOutPrompt(
+                matchRes.strippedText,
+                matchRes.matchedTrigger,
+              );
+              return;
+            }
+            setVoiceStatus(
+              `Listening continuously (${rec.lang})… say "over and out" to send`,
+            );
+          } else if (continuousRef.current) {
+            committedBufferRef.current = "";
+            setPromptInput("");
+            setVoiceStatus(`Heard: "${merged}" — sending...`);
+            void sendPromptText(merged);
+          }
+        }
+
+        if (latestInterim) {
+          interimTextRef.current = latestInterim;
+          setInterimText(latestInterim);
+          const liveCombined = mergeStreamingTranscript(
+            committedBufferRef.current,
+            latestInterim,
+          );
+          setPromptInput(liveCombined);
+
+          if (liveTalkPrefsRef.current.mode === "over_and_out") {
+            if (interimDebounceRef.current !== null) {
+              window.clearTimeout(interimDebounceRef.current);
+            }
+            const baseSnapshot = committedBufferRef.current;
+            const altsSnapshot = [...interimAlts];
+            interimDebounceRef.current = window.setTimeout(() => {
+              if (!isRecordingRef.current || isSpeakingRef.current) return;
+              const currentLive = mergeStreamingTranscript(
+                baseSnapshot,
+                interimTextRef.current,
+              );
+              let triggerRes = matchOverAndOutTrigger(
+                currentLive,
+                liveTalkPrefsRef.current.triggerPhrases,
+              );
+              if (!triggerRes.matched) {
+                for (const alt of altsSnapshot) {
+                  const candidate = mergeStreamingTranscript(baseSnapshot, alt);
+                  const altRes = matchOverAndOutTrigger(
+                    candidate,
+                    liveTalkPrefsRef.current.triggerPhrases,
+                  );
+                  if (altRes.matched) {
+                    triggerRes = altRes;
+                    break;
+                  }
+                }
+              }
+              if (triggerRes.matched) {
+                dispatchOverAndOutPrompt(
+                  triggerRes.strippedText,
+                  triggerRes.matchedTrigger,
+                );
+              }
+            }, 350);
+          }
         }
       };
+
       rec.onerror = (event) => {
+        if (event.error === "no-speech" || event.error === "aborted") {
+          // Seamless auto-restart in onend handles silence pauses cleanly
+          return;
+        }
         if (event.error === "not-allowed") {
           setMicError(
             "Microphone permission denied. Allow mic access in browser settings.",
           );
+          continuousRef.current = false;
+          setContinuousMode(false);
         } else {
           setMicError(`Browser speech error: ${event.error}`);
         }
+        isRecordingRef.current = false;
         setIsRecording(false);
-        setVoiceStatus(null);
       };
+
       rec.onend = () => {
+        isRecordingRef.current = false;
         setIsRecording(false);
         speechRecRef.current = null;
+        if (
+          continuousRef.current &&
+          !isSpeakingRef.current &&
+          !askingRef.current
+        ) {
+          window.setTimeout(() => {
+            if (
+              continuousRef.current &&
+              !isRecordingRef.current &&
+              !isSpeakingRef.current &&
+              !askingRef.current
+            ) {
+              startBrowserSpeechFallback();
+            }
+          }, 120);
+        }
       };
+
       rec.start();
     } catch (err) {
       setMicError(describeMicError(err));
+      isRecordingRef.current = false;
       setIsRecording(false);
       setVoiceStatus(null);
     }
@@ -1180,8 +1418,19 @@ export const AssistantPage: React.FC = () => {
       return;
     }
 
-    // Prefer Groq Whisper when configured; otherwise fall back directly to Web Speech API
+    // Prefer Live Stream (Chrome/Edge SpeechRecognition) when selected & supported;
+    // otherwise use Groq Whisper / MediaRecorder chunked STT
+    if (
+      liveTalkPrefsRef.current.voiceEngine === "live_stream" &&
+      getSpeechRecognitionCtor()
+    ) {
+      committedBufferRef.current = promptInputRef.current.trim();
+      startBrowserSpeechFallback();
+      return;
+    }
+
     if (configStatus && !configStatus.groqConfigured && getSpeechRecognitionCtor()) {
+      committedBufferRef.current = promptInputRef.current.trim();
       startBrowserSpeechFallback();
       return;
     }
@@ -1933,6 +2182,39 @@ export const AssistantPage: React.FC = () => {
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-muted me-1">
+                    Engine
+                  </span>
+                  {(
+                    [
+                      {
+                        id: "live_stream",
+                        label: getSpeechRecognitionCtor()
+                          ? "Live Stream (Smooth)"
+                          : "Live Stream (N/A)",
+                      },
+                      { id: "whisper_chunked", label: "Whisper / Groq STT" },
+                    ] as Array<{ id: VoiceRecognitionEngine; label: string }>
+                  ).map((eng) => (
+                    <button
+                      key={eng.id}
+                      type="button"
+                      onClick={() => {
+                        const next = saveLiveTalkPrefs({ voiceEngine: eng.id });
+                        setLiveTalkPrefs(next);
+                      }}
+                      className={`cursor-pointer rounded-lg px-2 py-1 text-xs font-medium transition ${
+                        liveTalkPrefs.voiceEngine === eng.id
+                          ? "border border-accent/50 bg-accent/15 text-accent"
+                          : "bg-surface text-muted hover:text-ink"
+                      }`}
+                    >
+                      {eng.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted me-1">
                     Language
                   </span>
                   {(
@@ -2028,7 +2310,12 @@ export const AssistantPage: React.FC = () => {
                   {promptInput.trim() && (
                     <button
                       type="button"
-                      onClick={() => setPromptInput("")}
+                      onClick={() => {
+                        committedBufferRef.current = "";
+                        interimTextRef.current = "";
+                        setInterimText("");
+                        setPromptInput("");
+                      }}
                       className="cursor-pointer rounded-lg border border-hairline bg-surface px-2 py-1 text-[11px] text-muted hover:text-ink"
                     >
                       Clear Buffer
@@ -2069,7 +2356,12 @@ export const AssistantPage: React.FC = () => {
                   type="text"
                   data-testid="assistant-direct-input"
                   value={promptInput}
-                  onChange={(e) => setPromptInput(e.target.value)}
+                  onChange={(e) => {
+                    committedBufferRef.current = e.target.value;
+                    interimTextRef.current = "";
+                    setInterimText("");
+                    setPromptInput(e.target.value);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -2149,6 +2441,37 @@ export const AssistantPage: React.FC = () => {
                   </Button>
                 )}
               </div>
+
+              {/* Over & Out continuous status + live interim preview */}
+              {(liveTalkPrefs.mode === "over_and_out" || overAndOutBanner || interimText) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-surface/60 px-3 py-1.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-block h-2 w-2 rounded-full ${
+                        overAndOutBanner
+                          ? "bg-emerald-400 animate-ping"
+                          : isRecording
+                            ? "bg-emerald-400 animate-pulse"
+                            : "bg-muted"
+                      }`}
+                    />
+                    <span className={overAndOutBanner ? "font-semibold text-emerald-400" : "text-muted"}>
+                      {overAndOutBanner
+                        ? overAndOutBanner
+                        : isRecording && liveTalkPrefs.mode === "over_and_out"
+                          ? 'Listening continuously… say "over and out" to send'
+                          : liveTalkPrefs.mode === "over_and_out"
+                            ? 'Over & Out ready — click Live Talk or Mic, then say "over and out" to send'
+                            : ""}
+                    </span>
+                  </div>
+                  {interimText && (
+                    <span className="max-w-md truncate rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] text-accent">
+                      Live: {interimText}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Voice output selector & Speak Reply button */}
               <div className="flex flex-wrap items-center gap-3 pt-1">

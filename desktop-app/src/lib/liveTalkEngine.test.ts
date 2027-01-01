@@ -7,6 +7,9 @@ import {
   getPairedTtsVoice,
   isHallucinatedOrSilentTranscript,
   isLocalStopCommand,
+  mapLanguageLockToLocale,
+  matchOverAndOutTrigger,
+  mergeStreamingTranscript,
   processOverAndOutChunk,
   resolveEffectiveLanguage,
 } from "./liveTalkEngine.ts";
@@ -90,4 +93,38 @@ test("Language Lock persists across multi-turn and post-tool-call prompts withou
   assert.equal(guVoice.edgeVoice, "gu-IN-DhwaniNeural");
   const hiVoice = getPairedTtsVoice("hi");
   assert.equal(hiVoice.edgeVoice, "hi-IN-SwaraNeural");
+});
+
+test("Accent-proof & punctuation-proof Over and Out matcher + Indian locale mapping", () => {
+  assert.equal(mapLanguageLockToLocale("auto"), "en-IN");
+  assert.equal(mapLanguageLockToLocale("en"), "en-IN");
+  assert.equal(mapLanguageLockToLocale("hi"), "hi-IN");
+  assert.equal(mapLanguageLockToLocale("gu"), "gu-IN");
+
+  const cases: Array<[string, string]> = [
+    ["open chrome and search news over and out.", "open chrome and search news"],
+    ["download vlc over & out!", "download vlc"],
+    ["start ollama over an out", "start ollama"],
+    ["check files over in out", "check files"],
+    ["run build over n out?", "run build"],
+    ["આ કામ કરી દે ઓવર એન્ડ આઉટ", "આ કામ કરી દે"],
+  ];
+
+  for (const [input, expected] of cases) {
+    const res = matchOverAndOutTrigger(input, DEFAULT_TRIGGER_PHRASES);
+    assert.equal(res.matched, true, `Expected trigger match for: ${input}`);
+    assert.equal(res.strippedText, expected);
+  }
+});
+
+test("Multi-pause streaming buffer merges across restarts without dropping or duplicating words", () => {
+  let buf = "";
+  buf = mergeStreamingTranscript(buf, "open chrome and search");
+  buf = mergeStreamingTranscript(buf, "and search latest AI news");
+  buf = mergeStreamingTranscript(buf, "in a new tab");
+  assert.equal(buf, "open chrome and search latest AI news in a new tab");
+
+  const finalRes = processOverAndOutChunk(buf, "over and out!", DEFAULT_TRIGGER_PHRASES);
+  assert.equal(finalRes.shouldDispatch, true);
+  assert.equal(finalRes.dispatchedText, "open chrome and search latest AI news in a new tab");
 });

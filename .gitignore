@@ -9,6 +9,8 @@ assistant_urls.json
 # Logs & Runtime Data
 /logs/
 *.jsonl
+*.db
+*.sqlite*
 
 # Local Models & Weights
 /models/
