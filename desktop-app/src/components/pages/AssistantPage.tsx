@@ -68,6 +68,15 @@ interface ChatMessage {
   planSteps?: PlanStep[];
   pendingApproval?: PendingApproval | null;
   uipiAlert?: { handoff_required: boolean; message: string } | null;
+  matchedPlaybook?: { slug: string; title: string; stepCount: number } | null;
+  savePrompt?: {
+    title: string;
+    description: string;
+    triggerPhrases: string[];
+    softwareUsed: string[];
+    steps: unknown[];
+  } | null;
+  nextSuggestedActions?: string[];
 }
 
 interface ConfigStatus {
@@ -882,6 +891,9 @@ export const AssistantPage: React.FC = () => {
             planSteps?: PlanStep[];
             pendingApproval?: PendingApproval | null;
             uipiAlert?: { handoff_required: boolean; message: string } | null;
+            matchedPlaybook?: { slug: string; title: string; stepCount: number } | null;
+            savePrompt?: ChatMessage["savePrompt"];
+            nextSuggestedActions?: string[];
             preferredLanguage?: "en" | "hi" | "gu";
             error?: string;
           };
@@ -916,6 +928,9 @@ export const AssistantPage: React.FC = () => {
             planSteps: data.planSteps,
             pendingApproval: data.pendingApproval,
             uipiAlert: data.uipiAlert,
+            matchedPlaybook: data.matchedPlaybook,
+            savePrompt: data.savePrompt,
+            nextSuggestedActions: data.nextSuggestedActions,
           };
           setMessages((prev) => [...prev, assistantMsg]);
           askingRef.current = false;
@@ -1736,6 +1751,61 @@ export const AssistantPage: React.FC = () => {
                         </div>
                       </div>
                       <div className="select-text cursor-text">{msg.content}</div>
+                      {msg.matchedPlaybook && (
+                        <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-300">
+                          <strong>Matched Saved Playbook:</strong>{" "}
+                          <code>{msg.matchedPlaybook.slug}.playbook.json</code> ({msg.matchedPlaybook.stepCount} steps)
+                        </div>
+                      )}
+                      {msg.savePrompt && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent/10 px-3 py-2 text-xs">
+                          <span className="text-ink">
+                            <strong>Task complete</strong> — Save{" "}
+                            <em>{msg.savePrompt.title}</em> as a separate reusable Playbook file?
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const r = await fetch("/api/playbooks", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify(msg.savePrompt),
+                                });
+                                setVoiceStatus(
+                                  r.ok
+                                    ? `Saved standalone Playbook file for "${msg.savePrompt?.title}"`
+                                    : "Failed to save playbook",
+                                );
+                              }}
+                              className="cursor-pointer rounded-md bg-accent px-2.5 py-1 text-[11px] font-semibold text-on-primary"
+                            >
+                              Save Separate Task File
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setVoiceStatus("Skipped saving playbook.")}
+                              className="cursor-pointer rounded-md border border-hairline bg-surface px-2.5 py-1 text-[11px] text-muted"
+                            >
+                              Don&apos;t Save
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {msg.nextSuggestedActions && msg.nextSuggestedActions.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {msg.nextSuggestedActions.map((act, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => void sendPromptText(act)}
+                              className="cursor-pointer rounded-full border border-hairline bg-canvas px-2.5 py-1 text-[11px] text-muted transition hover:border-accent/40 hover:text-ink"
+                            >
+                              → {act}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {msg.uipiAlert?.handoff_required && (
                         <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/12 px-2.5 py-1.5 text-xs text-amber-300">
                           <strong>UAC / Elevated Window Handoff:</strong> {msg.uipiAlert.message}

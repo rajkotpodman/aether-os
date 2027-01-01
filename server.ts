@@ -36,6 +36,29 @@ import {
   type DebugBrowserKind,
   type DetectedExtension,
 } from "./desktop-app/src/lib/browserAutomation.ts";
+import {
+  adviseSoftwareForTask,
+  isSafeOfficialDownloadUrl,
+  resolveCuratedSoftware,
+} from "./desktop-app/src/lib/softwareAdvisor.ts";
+import {
+  formatContinuousTaskContext,
+  generateNextStepSuggestions,
+  type ContinuousTask,
+} from "./desktop-app/src/lib/taskMemory.ts";
+import {
+  isPlaybookSaveConfirm,
+  isPlaybookSaveDecline,
+  matchSavedPlaybook,
+  type PlaybookStep,
+} from "./desktop-app/src/lib/taskPlaybooks.ts";
+import {
+  listStandalonePlaybooks,
+  loadContinuousTaskState,
+  saveContinuousTaskState,
+  saveStandalonePlaybook,
+  updateStandalonePlaybookRunStats,
+} from "./desktop-app/src/lib/taskStorageNode.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1633,6 +1656,66 @@ const PC_ASSISTANT_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "advise_software_for_task",
+      description: "Recommend top 3-4 software tools for any goal ranked by Task Fit, Hardware Compatibility, and AetherOS Control Rating (A+/A/B).",
+      parameters: {
+        type: "object",
+        properties: { goal: { type: "string" } },
+        required: ["goal"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "resolve_and_install_software",
+      description: "Resolve any software name via WinGet, curated official registry, or adware-free official site search, and install/download it (Tier 2 gated).",
+      parameters: {
+        type: "object",
+        properties: { name: { type: "string" } },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "save_task_playbook",
+      description: "Save a completed multi-step task as a standalone .playbook.json + .md file.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          description: { type: "string" },
+          triggerPhrases: { type: "array", items: { type: "string" } },
+        },
+        required: ["title"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "match_and_run_playbook",
+      description: "Match a user request against saved standalone task playbooks and return its exact verified steps.",
+      parameters: {
+        type: "object",
+        properties: { prompt: { type: "string" } },
+        required: ["prompt"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_continuous_task_context",
+      description: "Read the active continuous multi-turn task state and next-step suggestions.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
 ];
 
 async function executePcTool(name: string, args: Record<string, unknown>): Promise<string> {
@@ -1924,6 +2007,47 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
 
     if (name === "n8n_local_cli_import") {
       return JSON.stringify(await localCliImportWorkflow((args.workflow ?? {}) as Partial<N8nWorkflow>));
+    }
+
+    if (name === "advise_software_for_task") {
+      const hw = await detectLiveHardware();
+      return JSON.stringify({ recommendations: adviseSoftwareForTask(String(args.goal ?? ""), hw.totalRamGb) });
+    }
+
+    if (name === "resolve_and_install_software") {
+      const swName = String(args.name ?? "").trim();
+      const resolved = resolveSoftwareOfficialSource(swName);
+      if (resolved.wingetId) {
+        return await executePcTool("install_software", { queryOrUrl: resolved.wingetId, silent: true });
+      }
+      if (resolved.officialUrl && isSafeOfficialDownloadUrl(resolved.officialUrl)) {
+        await executePcTool("open_app_or_url", { target: resolved.officialUrl });
+        return JSON.stringify({ ok: true, openedOfficialUrl: resolved.officialUrl, name: resolved.name });
+      }
+      return JSON.stringify({ ok: false, error: `Could not resolve safe official source for "${swName}".` });
+    }
+
+    if (name === "save_task_playbook") {
+      const pb = saveStandalonePlaybook(TASK_PLAYBOOKS_DIR, {
+        title: String(args.title ?? "Saved Task"),
+        description: String(args.description ?? "Reusable AetherOS automation playbook"),
+        triggerPhrases: Array.isArray(args.triggerPhrases) ? args.triggerPhrases.map(String) : [String(args.title ?? "")],
+        softwareUsed: [],
+        parameters: [],
+        steps: lastCompletedSteps.slice(0, 20),
+      });
+      return JSON.stringify({ ok: true, playbook: pb });
+    }
+
+    if (name === "match_and_run_playbook") {
+      const all = listStandalonePlaybooks(TASK_PLAYBOOKS_DIR);
+      const matched = matchSavedPlaybook(String(args.prompt ?? ""), all);
+      return JSON.stringify({ matched });
+    }
+
+    if (name === "get_continuous_task_context") {
+      const st = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
+      return JSON.stringify(st);
     }
 
     if (name === "generate_image" || name === "generate_video") {
@@ -2577,6 +2701,43 @@ app.post(
       return;
     }
 
+    if (pendingPlaybookOffer && isPlaybookSaveConfirm(prompt)) {
+      const offer = pendingPlaybookOffer;
+      pendingPlaybookOffer = null;
+      const saved = saveStandalonePlaybook(TASK_PLAYBOOKS_DIR, {
+        title: offer.title,
+        description: offer.description,
+        triggerPhrases: offer.triggerPhrases,
+        softwareUsed: offer.softwareUsed,
+        parameters: [],
+        steps: offer.steps,
+      });
+      res.json({
+        reply: `Saved standalone Playbook file: ${saved.slug}.playbook.json`,
+        model: "playbook-vault",
+        savedPlaybook: saved,
+        preferredLanguage: savedPrefsFallback(body.preferredLanguage),
+      });
+      return;
+    }
+    if (pendingPlaybookOffer && isPlaybookSaveDecline(prompt)) {
+      pendingPlaybookOffer = null;
+      res.json({
+        reply: "Okay, skipped saving playbook.",
+        model: "playbook-vault",
+        preferredLanguage: savedPrefsFallback(body.preferredLanguage),
+      });
+      return;
+    }
+
+    const contState = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
+    const contContext = formatContinuousTaskContext(contState);
+    const allPlaybooks = listStandalonePlaybooks(TASK_PLAYBOOKS_DIR);
+    const matchedPlaybookHit = matchSavedPlaybook(prompt, allPlaybooks);
+    if (matchedPlaybookHit) {
+      updateStandalonePlaybookRunStats(TASK_PLAYBOOKS_DIR, matchedPlaybookHit.playbook.slug);
+    }
+
     if (pendingApproval && isApprovalUtterance(prompt)) {
       const approved = pendingApproval;
       pendingApproval = null;
@@ -2660,7 +2821,18 @@ RULES:
 5. Be concise and direct: after completing a task, give ONE short confirmation sentence in ${langLabel} and STOP. Do NOT add follow-up suggestions ("If you say, I can also...", "Which song would you like?", etc.).`;
 
     const messages: Array<Record<string, unknown>> = [
-      { role: "system", content: systemPrompt },
+      {
+        role: "system",
+        content: [
+          systemPrompt,
+          contContext,
+          matchedPlaybookHit
+            ? `[Matched Saved Playbook: ${matchedPlaybookHit.playbook.slug}.playbook.json | Steps: ${JSON.stringify(matchedPlaybookHit.playbook.steps)}]`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      },
       ...history,
       { role: "user", content: prompt },
     ];
@@ -2898,6 +3070,45 @@ RULES:
           continue;
         }
 
+        if (toolsUsed.length > 0) {
+          const taskId = contState.activeTaskId || `task-${Date.now()}`;
+          let task = contState.tasks.find((t) => t.id === taskId);
+          if (!task) {
+            task = {
+              id: taskId,
+              title: prompt.slice(0, 60),
+              goal: prompt,
+              status: "active",
+              stepsCompleted: [],
+              softwareUsed: [],
+              filesAndUrlsTouched: [],
+              nextSuggestedActions: [],
+              updatedAt: new Date().toISOString(),
+            };
+            contState.tasks.unshift(task);
+            contState.activeTaskId = task.id;
+          }
+          task.stepsCompleted.push(...toolsUsed);
+          task.softwareUsed = Array.from(new Set([...task.softwareUsed, ...toolsUsed]));
+          task.nextSuggestedActions = generateNextStepSuggestions(task, preferredLanguage);
+          task.updatedAt = new Date().toISOString();
+          saveContinuousTaskState(CONTINUOUS_TASKS_FILE, contState);
+
+          lastCompletedSteps = planSteps.map((ps, idx) => ({
+            step: idx + 1,
+            toolName: ps.title,
+            args: {},
+            verifyNote: ps.detail,
+          }));
+          pendingPlaybookOffer = {
+            title: prompt.slice(0, 48),
+            description: `Automated workflow for: ${prompt.slice(0, 120)}`,
+            triggerPhrases: [prompt.slice(0, 60)],
+            softwareUsed: task.softwareUsed,
+            steps: lastCompletedSteps,
+          };
+        }
+
         res.json({
           reply: finalReply,
           model: finalModel,
@@ -2906,6 +3117,9 @@ RULES:
           planSteps,
           pendingApproval: pendingTier2,
           uipiAlert,
+          matchedPlaybook: matchedPlaybookHit ? { slug: matchedPlaybookHit.playbook.slug, title: matchedPlaybookHit.playbook.title, stepCount: matchedPlaybookHit.playbook.steps.length } : null,
+          savePrompt: toolsUsed.length > 0 ? pendingPlaybookOffer : null,
+          nextSuggestedActions: contState.tasks.find((t) => t.id === contState.activeTaskId)?.nextSuggestedActions ?? [],
           preferredLanguage,
         });
         return;
@@ -5609,6 +5823,200 @@ app.post("/api/n8n/local-cli-export", async (_req: Request, res: Response) => {
     });
   });
   res.json({ ok: resCli.code === 0, outDir, ...resCli });
+});
+
+// ============================================================================
+// Step 8: Smart Software Advisor, Continuous Task Memory & Standalone Playbooks
+// ============================================================================
+
+const CONTINUOUS_TASKS_FILE = path.join(LOGS_DIR, "continuous_tasks.json");
+const TASK_PLAYBOOKS_DIR = path.join(LOGS_DIR, "task-playbooks");
+let lastCompletedSteps: PlaybookStep[] = [];
+let pendingPlaybookOffer: {
+  title: string;
+  description: string;
+  triggerPhrases: string[];
+  softwareUsed: string[];
+  steps: PlaybookStep[];
+} | null = null;
+
+function resolveSoftwareOfficialSource(query: string): {
+  found: boolean;
+  name: string;
+  wingetId?: string;
+  officialUrl?: string;
+  controlRating?: string;
+  source: "curated" | "winget" | "none";
+} {
+  const curated = resolveCuratedSoftware(query);
+  if (curated) {
+    return {
+      found: true,
+      name: curated.name,
+      wingetId: curated.wingetId,
+      officialUrl: isSafeOfficialDownloadUrl(curated.officialUrl) ? curated.officialUrl : undefined,
+      controlRating: curated.controlRating,
+      source: "curated",
+    };
+  }
+  return { found: false, name: query, source: "none" };
+}
+
+app.post("/api/software/advise", express.json(), async (req: Request, res: Response) => {
+  const goal = String((req.body as { goal?: string })?.goal ?? "").trim();
+  if (!goal) {
+    res.status(400).json({ error: "Missing goal." });
+    return;
+  }
+  const hw = await detectLiveHardware();
+  res.json({ recommendations: adviseSoftwareForTask(goal, hw.totalRamGb), hardware: hw });
+});
+
+app.post("/api/software/resolve", express.json(), (req: Request, res: Response) => {
+  const name = String((req.body as { name?: string })?.name ?? "").trim();
+  if (!name) {
+    res.status(400).json({ error: "Missing software name." });
+    return;
+  }
+  res.json(resolveSoftwareOfficialSource(name));
+});
+
+app.post("/api/software/auto-install", express.json(), async (req: Request, res: Response) => {
+  const name = String((req.body as { name?: string })?.name ?? "").trim();
+  const resolved = resolveSoftwareOfficialSource(name);
+  if (resolved.wingetId) {
+    const out = await executePcTool("install_software", { queryOrUrl: resolved.wingetId, silent: true });
+    res.json({ ok: true, resolved, result: JSON.parse(out) });
+    return;
+  }
+  if (resolved.officialUrl && isSafeOfficialDownloadUrl(resolved.officialUrl)) {
+    await executePcTool("open_app_or_url", { target: resolved.officialUrl });
+    res.json({ ok: true, resolved, openedUrl: resolved.officialUrl });
+    return;
+  }
+  res.status(404).json({ ok: false, error: `No verified official source found for "${name}".` });
+});
+
+app.get("/api/tasks/continuous", (_req: Request, res: Response) => {
+  res.json(loadContinuousTaskState(CONTINUOUS_TASKS_FILE));
+});
+
+app.post("/api/tasks/continuous/update", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Partial<ContinuousTask>;
+  const state = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
+  let task = state.tasks.find((t) => t.id === (body.id || state.activeTaskId));
+  if (!task) {
+    task = {
+      id: body.id || `task-${Date.now()}`,
+      title: body.title || "Active Task",
+      goal: body.goal || body.title || "",
+      status: "active",
+      stepsCompleted: body.stepsCompleted ?? [],
+      softwareUsed: body.softwareUsed ?? [],
+      filesAndUrlsTouched: body.filesAndUrlsTouched ?? [],
+      nextSuggestedActions: body.nextSuggestedActions ?? [],
+      updatedAt: new Date().toISOString(),
+    };
+    state.tasks.unshift(task);
+    state.activeTaskId = task.id;
+  } else {
+    if (body.title) task.title = body.title;
+    if (body.goal) task.goal = body.goal;
+    if (Array.isArray(body.stepsCompleted)) task.stepsCompleted = body.stepsCompleted;
+    if (Array.isArray(body.softwareUsed)) task.softwareUsed = body.softwareUsed;
+    task.updatedAt = new Date().toISOString();
+  }
+  saveContinuousTaskState(CONTINUOUS_TASKS_FILE, state);
+  res.json({ ok: true, state });
+});
+
+app.post("/api/tasks/continuous/switch", express.json(), (req: Request, res: Response) => {
+  const id = String((req.body as { id?: string })?.id ?? "");
+  const state = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
+  if (state.tasks.some((t) => t.id === id)) {
+    state.activeTaskId = id;
+    saveContinuousTaskState(CONTINUOUS_TASKS_FILE, state);
+  }
+  res.json({ ok: true, state });
+});
+
+app.post("/api/tasks/continuous/complete", express.json(), (req: Request, res: Response) => {
+  const id = String((req.body as { id?: string })?.id ?? "");
+  const state = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
+  const task = state.tasks.find((t) => t.id === (id || state.activeTaskId));
+  if (task) {
+    task.status = "completed";
+    task.updatedAt = new Date().toISOString();
+    if (state.activeTaskId === task.id) state.activeTaskId = null;
+    saveContinuousTaskState(CONTINUOUS_TASKS_FILE, state);
+  }
+  res.json({ ok: true, state });
+});
+
+app.get("/api/playbooks", (_req: Request, res: Response) => {
+  res.json({ playbooks: listStandalonePlaybooks(TASK_PLAYBOOKS_DIR) });
+});
+
+app.get("/api/playbooks/:slug", (req: Request, res: Response) => {
+  const slug = String(req.params.slug ?? "").replace(/[^a-zA-Z0-9._-]/g, "");
+  const p = path.join(TASK_PLAYBOOKS_DIR, `${slug}.playbook.json`);
+  if (!fs.existsSync(p)) {
+    res.status(404).json({ error: "Playbook not found" });
+    return;
+  }
+  res.json(JSON.parse(fs.readFileSync(p, "utf8")));
+});
+
+app.post("/api/playbooks", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as {
+    title?: string;
+    slug?: string;
+    description?: string;
+    triggerPhrases?: string[];
+    softwareUsed?: string[];
+    parameters?: string[];
+    steps?: PlaybookStep[];
+  };
+  if (!body.title?.trim()) {
+    res.status(400).json({ error: "Missing playbook title." });
+    return;
+  }
+  const pb = saveStandalonePlaybook(TASK_PLAYBOOKS_DIR, {
+    slug: body.slug,
+    title: body.title.trim(),
+    description: body.description || body.title.trim(),
+    triggerPhrases: Array.isArray(body.triggerPhrases) ? body.triggerPhrases : [body.title.trim()],
+    softwareUsed: Array.isArray(body.softwareUsed) ? body.softwareUsed : [],
+    parameters: Array.isArray(body.parameters) ? body.parameters : [],
+    steps: Array.isArray(body.steps) ? body.steps : [],
+  });
+  pendingPlaybookOffer = null;
+  res.json({ ok: true, playbook: pb });
+});
+
+app.post("/api/playbooks/match", express.json(), (req: Request, res: Response) => {
+  const prompt = String((req.body as { prompt?: string })?.prompt ?? "");
+  const all = listStandalonePlaybooks(TASK_PLAYBOOKS_DIR);
+  res.json({ matched: matchSavedPlaybook(prompt, all) });
+});
+
+app.post("/api/playbooks/:slug/run", async (req: Request, res: Response) => {
+  const slug = String(req.params.slug ?? "").replace(/[^a-zA-Z0-9._-]/g, "");
+  const pb = updateStandalonePlaybookRunStats(TASK_PLAYBOOKS_DIR, slug);
+  if (!pb) {
+    res.status(404).json({ error: "Playbook not found" });
+    return;
+  }
+  res.json({ ok: true, playbook: pb });
+});
+
+app.delete("/api/playbooks/:slug", async (req: Request, res: Response) => {
+  const slug = String(req.params.slug ?? "").replace(/[^a-zA-Z0-9._-]/g, "");
+  const jsonFile = path.join(TASK_PLAYBOOKS_DIR, `${slug}.playbook.json`);
+  const mdFile = path.join(TASK_PLAYBOOKS_DIR, `${slug}.md`);
+  if (fs.existsSync(jsonFile)) await executePcTool("recycle_bin_delete", { path: jsonFile });
+  if (fs.existsSync(mdFile)) await executePcTool("recycle_bin_delete", { path: mdFile });
+  res.json({ ok: true, deleted: slug });
 });
 
 async function startServer() {

@@ -27,6 +27,7 @@ import {
 import { Page, PageHeader } from "@/components/ui/Page";
 import { N8nMasterStudio } from "./N8nMasterStudio";
 import { BrowserMicrosoftHub } from "./BrowserMicrosoftHub";
+import { SoftwarePlaybooksPanel } from "./SoftwarePlaybooksPanel";
 
 interface VoiceSkill {
   slug: string;
@@ -495,6 +496,9 @@ export const AutonomousStudioPage: React.FC = () => {
 
         {/* Browser CDP & Microsoft Automation Hub */}
         <BrowserMicrosoftHub />
+
+        {/* Smart Software Advisor & Saved Task Playbooks */}
+        <SoftwarePlaybooksPanel />
 
         {/* Time Machine Undo History */}
         <div className="spatial-glass rounded-2xl p-5">

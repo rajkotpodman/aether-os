@@ -110,6 +110,7 @@ const TIER_2_MUTATING_TOOLS = new Set([
   "microsoft_pad_run",
   "microsoft_playwright_run",
   "scheduler_create",
+  "resolve_and_install_software",
 ]);
 
 export function classifyToolRisk(
