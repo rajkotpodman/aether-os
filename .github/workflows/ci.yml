@@ -2,45 +2,29 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [master, main]
   pull_request:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [master, main]
 
 jobs:
-  python-check:
-    name: Python Syntax Check (ai-brain & android-bridge)
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.11"
-
-      - name: Compile Python modules
-        run: python -m py_compile ai-brain/ai_brain/*.py android-bridge/*.py
-
-  frontend-check:
-    name: Frontend Production Build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
         run: npm install
 
-      - name: Build frontend
-        run: npm run build
+      - name: Run Node unit tests
+        run: node --test desktop-app/src/lib/liveTalkEngine.test.ts desktop-app/src/lib/hardwareFit.test.ts desktop-app/src/lib/ggufRadar.test.ts desktop-app/src/lib/agentSafety.test.ts desktop-app/src/lib/n8nArchitect.test.ts desktop-app/src/lib/browserAutomation.test.ts desktop-app/src/lib/softwareAdvisor.test.ts desktop-app/src/lib/taskPlaybooks.test.ts desktop-app/src/lib/openaiGateway.test.ts
+
+      - name: Build frontend (tsc + vite)
+        run: npm run build --workspace=aether-os
+
+      - name: Check & test pc-robot crate
+        working-directory: desktop-app/crates/pc-robot
+        run: cargo check && cargo test

@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "description": "AetherOS — Open-Source Local-First Autonomous Windows AI Desktop OS",
+  "homepage": "https://github.com/JigneshKariya/aether-os",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/JigneshKariya/aether-os/releases/download/v1.0.0/AetherOS_1.0.0_x64-setup.exe",
+      "hash": "REPLACE_WITH_RELEASE_SHA256"
+    }
+  },
+  "installer": {
+    "args": ["/S"]
+  },
+  "uninstaller": {
+    "file": "uninstall.exe",
+    "args": ["/S"]
+  }
+}

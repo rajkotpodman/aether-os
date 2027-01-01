@@ -1,12 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  Copy,
   Cpu,
   KeyRound,
   Moon,
+  Server,
   Sliders,
   Sun,
   Volume2,
 } from "lucide-react";
+import { toast } from "sonner";
+import { loadGatewayPrefs, saveGatewayPrefs } from "@/lib/openaiGateway";
 import { useSettings } from "@/hooks/useSettings";
 import { useModelSlots } from "@/components/shell/useModelSlots";
 import { useNavigation } from "@/components/shell/navigation";
@@ -21,6 +25,43 @@ export const SettingsVaultPage: React.FC = () => {
   const [vaultTab, setVaultTab] = useState<"pipeline" | "keys" | "appearance">(
     "pipeline",
   );
+  const [gwPrefs, setGwPrefs] = useState(() => loadGatewayPrefs());
+  const [gwRunning, setGwRunning] = useState(false);
+
+  useEffect(() => {
+    void fetch("/api/gateway/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setGwRunning(Boolean((d as { running?: boolean }).running));
+          setGwPrefs((prev) => ({
+            ...prev,
+            enabled: Boolean((d as { enabled?: boolean }).enabled),
+            port: Number((d as { port?: number }).port || prev.port),
+          }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const toggleGateway = async () => {
+    const next = saveGatewayPrefs({ enabled: !gwPrefs.enabled });
+    setGwPrefs(next);
+    try {
+      const r = await fetch("/api/gateway/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: next.enabled, port: next.port }),
+      });
+      if (r.ok) {
+        const d = (await r.json()) as { running?: boolean };
+        setGwRunning(Boolean(d.running));
+      }
+    } catch {
+      // offline
+    }
+    toast.success(next.enabled ? `Local OpenAI Gateway enabled on 127.0.0.1:${next.port}` : "Local OpenAI Gateway disabled");
+  };
 
   const themePref = (settings?.theme ?? "dark") as ThemePreference;
   const resolved = resolveTheme(themePref);
@@ -161,6 +202,59 @@ export const SettingsVaultPage: React.FC = () => {
 
       {vaultTab === "keys" && (
         <div className="space-y-4">
+          <div className="spatial-glass rounded-2xl p-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Server className="h-4 w-4 text-accent" />
+                Local OpenAI Gateway (127.0.0.1:{gwPrefs.port})
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    gwRunning
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-surface-strong text-muted"
+                  }`}
+                >
+                  {gwRunning ? "RUNNING" : gwPrefs.enabled ? "ENABLED" : "STOPPED"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void toggleGateway()}
+                  className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium ${
+                    gwPrefs.enabled
+                      ? "bg-accent text-on-primary"
+                      : "border border-hairline bg-surface text-ink"
+                  }`}
+                >
+                  {gwPrefs.enabled ? "Disable" : "Enable"}
+                </button>
+              </div>
+            </div>
+            <p className="mb-3 text-xs text-muted">
+              DNS-rebinding-protected OpenAI-compatible endpoint (`/v1/models`, `/v1/chat/completions`, `/v1/audio/speech`, `/v1/audio/transcriptions`) bound strictly to `127.0.0.1`.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink">
+                http://127.0.0.1:{gwPrefs.port}/v1
+              </code>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(`http://127.0.0.1:${gwPrefs.port}/v1`);
+                  toast.success("Copied Gateway Base URL");
+                }}
+                className="flex cursor-pointer items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs text-ink"
+              >
+                <Copy className="h-3 w-3" />
+                Copy Base URL
+              </button>
+            </div>
+            <pre className="mt-3 overflow-x-auto rounded-xl border border-hairline bg-black/50 p-2.5 font-mono text-[11px] text-slate-200">
+              {`curl http://127.0.0.1:${gwPrefs.port}/v1/models`}
+            </pre>
+          </div>
+
           <div className="spatial-glass rounded-2xl p-5">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
               <KeyRound className="h-4 w-4 text-accent" />

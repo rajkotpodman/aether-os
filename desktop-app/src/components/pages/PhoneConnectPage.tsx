@@ -80,11 +80,22 @@ const DEFAULT_PREFS: PhonePrefs = {
   callLogTranscript: true,
 };
 
+const PHONE_PREFS_LOCAL_KEY = "aether_phone_prefs_v1";
+
 export const PhoneConnectPage: React.FC = () => {
   const [status, setStatus] = useState<PhoneStatusResponse | null>(null);
-  const [prefs, setPrefs] = useState<PhonePrefs>(DEFAULT_PREFS);
+  const [prefs, setPrefs] = useState<PhonePrefs>(() => {
+    try {
+      const raw = window.localStorage.getItem(PHONE_PREFS_LOCAL_KEY);
+      if (raw) return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<PhonePrefs>) };
+    } catch {
+      // ignore
+    }
+    return DEFAULT_PREFS;
+  });
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [calls, setCalls] = useState<CallLogEntry[]>([]);
+  const [callSearch, setCallSearch] = useState("");
   const [expandedCall, setExpandedCall] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -167,18 +178,23 @@ export const PhoneConnectPage: React.FC = () => {
     const merged = { ...prefs, ...override };
     setPrefs(merged);
     try {
+      window.localStorage.setItem(PHONE_PREFS_LOCAL_KEY, JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+    try {
       const resp = await fetch("/api/phone/prefs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(merged),
       });
       if (!resp.ok) {
-        toast.error("Failed to save phone preferences.");
+        toast.info("Saved locally (backend offline).");
         return;
       }
-      toast.success("Phone & call preferences saved to logs/voice_prefs.json.");
+      toast.success("Phone & call preferences saved.");
     } catch {
-      toast.error("Could not reach server to save preferences.");
+      toast.info("Saved locally (backend offline).");
     }
   };
 
@@ -607,7 +623,14 @@ export const PhoneConnectPage: React.FC = () => {
       {/* 5. Call Transcripts & Summaries Viewer */}
       <SettingsGroup title="5. Call Transcripts & Summaries (logs/calls.jsonl)" className="mt-6">
         <div className="p-4 space-y-3 select-text">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={callSearch}
+              onChange={(e) => setCallSearch(e.target.value)}
+              placeholder="Search caller or transcript…"
+              className="min-w-[180px] flex-1 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+            />
             <Button size="sm" variant="secondary" onClick={() => void fetchCalls()}>
               <RefreshCw size={13} className="me-1" /> Refresh
             </Button>
@@ -628,7 +651,17 @@ export const PhoneConnectPage: React.FC = () => {
             </p>
           ) : (
             <div className="space-y-2">
-              {calls.map((c, idx) => (
+              {calls
+                .filter((c) => {
+                  const q = callSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    (c.caller ?? "").toLowerCase().includes(q) ||
+                    (c.summary ?? "").toLowerCase().includes(q) ||
+                    JSON.stringify(c.transcript ?? []).toLowerCase().includes(q)
+                  );
+                })
+                .map((c, idx) => (
                 <div key={idx} className="rounded-xl border border-hairline bg-canvas p-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-medium text-ink">

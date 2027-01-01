@@ -1,10 +1,12 @@
 # Security Policy
 
 ## Reporting a Vulnerability
-If you discover a security vulnerability in **SpeakoFlow**, please open a private security advisory on GitHub or contact the repository maintainer directly rather than posting exploit details publicly.
 
-## Built-In Safety Controls
-- **Local-Only Credentials:** API keys and custom provider configs are stored only in local `.env`, OS keychain, or gitignored `logs/custom_ai_providers.json` and `logs/voice_prefs.json`.
-- **Masked API Responses:** `/api/custom-ai/config` and `/api/config/status` never return raw API keys to the frontend.
-- **Command & Path Guardrails:** `server.ts` blocks destructive PowerShell patterns (`format`, `diskpart`, `bcdedit`, `shutdown`, `rmdir /s`, etc.) and protected system/secret paths (`\windows\`, `\system32`, `.env`, `credentials.json`).
-- **Hardware Kill Switch:** `Ctrl+Shift+X` immediately halts automated desktop input in the Tauri HUD.
+If you discover a security vulnerability in **AetherOS**, please report it responsibly to **Jignesh Kariya** by opening a private security advisory on GitHub rather than a public issue.
+
+## Built-In Security Architecture
+
+- **4-Tier Safety Gate:** Tier 3 destructive commands (`format`, `diskpart`, `bcdedit`, `reg delete`, recursive root/system deletions) are hard-blocked; Tier 2 mutations require explicit user confirmation.
+- **GGUF Supply-Chain Malware Radar:** Inspects GGUF v2/v3 headers for unexpected trailing bytes and scans `chat_template` for injection/payloads before loading.
+- **Local OpenAI Gateway Protection:** Bound strictly to `127.0.0.1` with Host-header DNS-rebinding rejection (`HTTP 403`).
+- **Secret Redaction:** `redactSecrets()` scrubs API keys (`gsk_`, `sk-`, `AIza`, `hf_`, `fc-`, `Bearer`) from logs, LLM context, and saved playbooks.

@@ -1,0 +1,14 @@
+PackageIdentifier: JigneshKariya.AetherOS
+PackageVersion: 1.0.0
+PackageName: AetherOS
+Publisher: Jignesh Kariya
+License: MIT
+ShortDescription: Open-Source Local-First Autonomous Windows AI Desktop OS
+PackageUrl: https://github.com/JigneshKariya/aether-os
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/JigneshKariya/aether-os/releases/download/v1.0.0/AetherOS_1.0.0_x64-setup.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+ManifestType: singleton
+ManifestVersion: 1.6.0

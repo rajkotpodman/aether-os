@@ -2,6 +2,7 @@ import express from "express";
 import type { Request, Response } from "express";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -59,6 +60,11 @@ import {
   saveStandalonePlaybook,
   updateStandalonePlaybookRunStats,
 } from "./desktop-app/src/lib/taskStorageNode.ts";
+import {
+  buildCallLogRecord,
+  formatOpenAiModelsList,
+  isAllowedGatewayHost,
+} from "./desktop-app/src/lib/openaiGateway.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -6019,6 +6025,156 @@ app.delete("/api/playbooks/:slug", async (req: Request, res: Response) => {
   res.json({ ok: true, deleted: slug });
 });
 
+// ============================================================================
+// Step 9: Local OpenAI-Compatible API Gateway (127.0.0.1:1337)
+// ============================================================================
+
+const GATEWAY_CONFIG_FILE = path.join(LOGS_DIR, "gateway_config.json");
+let gatewayServer: http.Server | null = null;
+let gatewayState = (() => {
+  const saved = readJsonSafe<{ enabled?: boolean; port?: number; bearerToken?: string }>(GATEWAY_CONFIG_FILE, {});
+  return {
+    enabled: Boolean(saved.enabled ?? false),
+    port: typeof saved.port === "number" && saved.port > 0 ? saved.port : 1337,
+    bearerToken: String(saved.bearerToken ?? ""),
+    running: false,
+  };
+})();
+
+function stopGatewayServer() {
+  if (gatewayServer) {
+    try {
+      gatewayServer.close();
+    } catch {
+      // ignore
+    }
+    gatewayServer = null;
+  }
+  gatewayState.running = false;
+}
+
+function startGatewayServer() {
+  stopGatewayServer();
+  if (!gatewayState.enabled) return;
+
+  const port = gatewayState.port;
+  const gwApp = express();
+
+  // Strict Host-header DNS-rebinding guard
+  gwApp.use((req, res, next) => {
+    if (!isAllowedGatewayHost(req.headers.host, port)) {
+      res.status(403).json({ error: "Forbidden Host header (DNS-rebinding protection)." });
+      return;
+    }
+    if (gatewayState.bearerToken) {
+      const auth = String(req.headers.authorization || "");
+      if (auth !== `Bearer ${gatewayState.bearerToken}`) {
+        res.status(401).json({ error: "Invalid Bearer token." });
+        return;
+      }
+    }
+    next();
+  });
+
+  gwApp.get("/v1/models", (_req, res) => {
+    const entries = readJsonSafe<Array<Record<string, unknown>>>(MODELS_REGISTRY_FILE, []);
+    res.json(formatOpenAiModelsList(Array.isArray(entries) ? entries : []));
+  });
+
+  gwApp.post("/v1/chat/completions", express.json({ limit: "1mb" }), async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as { model?: string; messages?: Array<{ role: string; content: string }> };
+      const msgs = Array.isArray(body.messages) ? body.messages : [];
+      const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.content || "";
+      const upstream = await fetch(`http://127.0.0.1:${PORT}/api/assistant/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: lastUser, history: msgs.slice(0, -1) }),
+      });
+      const data = (await upstream.json()) as { reply?: string; model?: string; error?: string };
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: redactSecrets(data.error || "Chat failed") });
+        return;
+      }
+      res.json({
+        id: `chatcmpl-${Date.now()}`,
+        object: "chat.completion",
+        created: Math.floor(Date.now() / 1000),
+        model: data.model || body.model || "aether-assistant",
+        choices: [{ index: 0, message: { role: "assistant", content: data.reply || "" }, finish_reason: "stop" }],
+      });
+    } catch (err) {
+      res.status(502).json({ error: redactSecrets(err instanceof Error ? err.message : "Gateway error") });
+    }
+  });
+
+  gwApp.post("/v1/audio/speech", express.json({ limit: "256kb" }), async (req, res) => {
+    try {
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/assistant/tts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req.body ?? {}),
+      });
+      const buf = Buffer.from(await r.arrayBuffer());
+      res.status(r.status).type(r.headers.get("content-type") || "audio/mpeg").send(buf);
+    } catch (err) {
+      res.status(502).json({ error: redactSecrets(err instanceof Error ? err.message : "TTS bridge failed") });
+    }
+  });
+
+  gwApp.post("/v1/audio/transcriptions", express.raw({ type: ["*/*"], limit: "25mb" }), async (req, res) => {
+    try {
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/assistant/transcribe`, {
+        method: "POST",
+        headers: { "Content-Type": String(req.headers["content-type"] || "audio/webm") },
+        body: req.body as Buffer,
+      });
+      res.status(r.status).json(await r.json());
+    } catch (err) {
+      res.status(502).json({ error: redactSecrets(err instanceof Error ? err.message : "STT bridge failed") });
+    }
+  });
+
+  gatewayServer = gwApp.listen(port, "127.0.0.1", () => {
+    gatewayState.running = true;
+    console.log(`[AetherOS] Local OpenAI Gateway listening on http://127.0.0.1:${port}/v1`);
+  });
+  gatewayServer.on("error", () => {
+    gatewayState.running = false;
+  });
+}
+
+app.get("/api/gateway/status", (_req: Request, res: Response) => {
+  res.json({
+    enabled: gatewayState.enabled,
+    port: gatewayState.port,
+    running: gatewayState.running,
+    hasBearerToken: Boolean(gatewayState.bearerToken),
+    baseUrl: `http://127.0.0.1:${gatewayState.port}/v1`,
+  });
+});
+
+app.post("/api/gateway/config", express.json(), (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { enabled?: boolean; port?: number; bearerToken?: string };
+  if (typeof body.enabled === "boolean") gatewayState.enabled = body.enabled;
+  if (typeof body.port === "number" && body.port > 0 && body.port < 65536) gatewayState.port = body.port;
+  if (typeof body.bearerToken === "string") gatewayState.bearerToken = body.bearerToken.trim();
+  writeJsonAtomic(GATEWAY_CONFIG_FILE, {
+    enabled: gatewayState.enabled,
+    port: gatewayState.port,
+    bearerToken: gatewayState.bearerToken,
+  });
+  if (gatewayState.enabled) startGatewayServer();
+  else stopGatewayServer();
+  res.json({
+    ok: true,
+    enabled: gatewayState.enabled,
+    port: gatewayState.port,
+    running: gatewayState.running,
+    baseUrl: `http://127.0.0.1:${gatewayState.port}/v1`,
+  });
+});
+
 async function startServer() {
   const desktopRoot = path.resolve(__dirname, "desktop-app");
   const distDir = path.resolve(desktopRoot, "dist");
@@ -6073,8 +6229,9 @@ async function startServer() {
   app.listen(PORT, HOST, () => {
     const cfg = getRuntimeConfig();
     console.log(
-      `[SpeakoFlow] Server listening on http://${HOST}:${PORT} (mode=${isProd ? "prod" : "dev"}, groq=${cfg.groqApiKey ? "configured" : "not-set"}, whisper=${cfg.whisperModel}, kokoroVoice=${cfg.kokoroVoice})`,
+      `[AetherOS] Server listening on http://${HOST}:${PORT} (mode=${isProd ? "prod" : "dev"}, groq=${cfg.groqApiKey ? "configured" : "not-set"}, whisper=${cfg.whisperModel}, kokoroVoice=${cfg.kokoroVoice})`,
     );
+    if (gatewayState.enabled) startGatewayServer();
   });
 }
 

@@ -1,25 +1,21 @@
-# Contributing to SpeakoFlow
+# Contributing to AetherOS
 
-Thank you for contributing to **SpeakoFlow**!
+Thank you for helping improve **AetherOS**!
 
-## Development Setup
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/rajkotpodman/ai-voice-assistant.git
-   cd ai-voice-assistant
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   cd desktop-app && npm install && cd ..
-   ```
-3. Build & run locally:
-   ```bash
-   cd desktop-app && npm run build && cd ..
-   npm run dev
-   ```
+## Development Workflow
 
-## Guidelines
-- **Never commit secrets:** Keep `.env`, API keys, `logs/`, `*.jsonl`, and `models/` out of Git.
-- **Verify TypeScript builds:** Run `cd desktop-app && npm run build` (`tsc && vite build`) before opening a PR.
-- **Keep tool safety intact:** Do not bypass `BLOCKED_CMD_PATTERNS` or `BLOCKED_PATH_SEGMENTS` in `server.ts`.
+1. Fork the repository and create a feature branch.
+2. Install dependencies: `npm install`.
+3. Run all unit tests:
+   ```bash
+   node --test desktop-app/src/lib/*.test.ts
+   ```
+4. Build the frontend:
+   ```bash
+   npm run build --workspace=aether-os
+   ```
+5. Check the Rust `pc-robot` crate:
+   ```bash
+   cd desktop-app/crates/pc-robot && cargo check && cargo test
+   ```
+6. Ensure no secrets, `.env` files, or `logs/` artifacts are staged before opening a pull request.
