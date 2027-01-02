@@ -17,6 +17,7 @@ import { MODEL_TABS } from "./models/ModelTabs";
 import { HuggingFaceStore } from "./models/HuggingFaceStore";
 import { CustomApiManagerCard } from "./models/CustomApiManagerCard";
 import { WebAiGradioPanel } from "./models/WebAiGradioPanel";
+import { OllamaAutoSyncBar } from "./models/OllamaAutoSyncBar";
 import { USED_BY_KEYS } from "./models/usedBy";
 import { RetiredSelectionPrompt } from "@/components/settings/models/RetiredSelectionPrompt";
 
@@ -192,6 +193,8 @@ export const ModelsPage: React.FC = () => {
           </div>
         }
       />
+
+      <OllamaAutoSyncBar />
 
       {hubView === "hf" ? (
         <HuggingFaceStore />

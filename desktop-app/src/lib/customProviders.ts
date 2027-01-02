@@ -269,6 +269,8 @@ export interface CustomProviderProfile {
   authHeaderName?: string;
   authHeaderPrefix?: string;
   extraHeaders?: Record<string, string>;
+  source?: "manual" | "ollama_auto";
+  sizeBytes?: number;
   updatedAt: string;
 }
 

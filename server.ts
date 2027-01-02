@@ -47,6 +47,13 @@ import {
   type WebAiConnector,
 } from "./desktop-app/src/lib/customRegistry.ts";
 import {
+  classifyOllamaModel,
+  syncOllamaModelsWithStores,
+  type OllamaAutoSyncResult,
+  type OllamaDiscoveryResult,
+  type OllamaRawModel,
+} from "./desktop-app/src/lib/ollamaAutoConfig.ts";
+import {
   atomicWriteJsonWithBackup,
   readJsonWithBackupRecovery,
 } from "./desktop-app/src/lib/atomicFile.ts";
@@ -218,6 +225,7 @@ interface ProviderConfigFile {
   groqModel?: string;
   groqSttModel?: string;
   hfToken?: string;
+  ollamaAutoSync?: boolean;
   customProviders?: CustomProvidersStore;
   updatedAt?: string;
 }
@@ -3260,6 +3268,27 @@ RULES:
         });
       }
     }
+    // Append Priority Fallback Chain custom_api entries (e.g., auto-configured local Ollama)
+    try {
+      const fbChain = loadCustomRegistry().fallbackChains?.assistant ?? [];
+      const cpStore = loadCustomProvidersStore();
+      for (const entry of fbChain) {
+        if (entry.kind !== "custom_api" || entry.enabled === false) continue;
+        const prof = cpStore.profiles.find((p) => p.id === entry.targetId);
+        if (!prof || !prof.baseUrl || !prof.modelId) continue;
+        const ep = buildProviderEndpoint(prof, "chat");
+        if (candidates.some((c) => c.endpoint === ep && c.model === prof.modelId)) continue;
+        candidates.push({
+          label: prof.name || "Fallback API",
+          endpoint: ep,
+          apiKey: prof.apiKey || "",
+          model: prof.modelId,
+          isFallback: candidates.length > 0,
+        });
+      }
+    } catch {
+      // ignore fallback chain lookup errors
+    }
 
     for (const cand of candidates) {
       const model = cand.model;
@@ -5289,6 +5318,218 @@ app.post("/api/hf/ollama-pull", express.json(), async (req: Request, res: Respon
     });
   }
 });
+
+// ============================================================================
+// Zero-Click Automatic Ollama Discovery & Auto-Configuration
+// ============================================================================
+
+async function isOllamaCliInstalled(): Promise<boolean> {
+  const cmd = process.platform === "win32" ? "where" : "which";
+  return new Promise((resolve) => {
+    execFile(cmd, ["ollama"], { timeout: 1500, windowsHide: true }, (err, stdout) => {
+      resolve(!err && Boolean((stdout || "").trim()));
+    });
+  });
+}
+
+async function discoverOllamaModels(): Promise<OllamaDiscoveryResult> {
+  const ollamaBase = (process.env.OLLAMA_HOST || "http://127.0.0.1:11434")
+    .trim()
+    .replace(/\/+$/, "");
+  const totalRamGb = Number((os.totalmem() / 1024 ** 3).toFixed(2));
+  try {
+    const resp = await fetch(`${ollamaBase}/api/tags`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    if (resp.ok) {
+      const json = (await resp.json()) as { models?: OllamaRawModel[] };
+      const rawModels = Array.isArray(json.models) ? json.models : [];
+      const models = rawModels
+        .filter((m) => Boolean(m?.name || m?.model))
+        .map((m) => classifyOllamaModel(m, totalRamGb));
+      return {
+        installed: true,
+        running: true,
+        baseUrl: ollamaBase,
+        models,
+      };
+    }
+  } catch {
+    // Daemon offline or unreachable
+  }
+  const installed = await isOllamaCliInstalled();
+  return {
+    installed,
+    running: false,
+    baseUrl: ollamaBase,
+    models: [],
+  };
+}
+
+async function runOllamaAutoConfigure(options?: {
+  forceOfflineMode?: boolean;
+}): Promise<{ discovery: OllamaDiscoveryResult; sync: OllamaAutoSyncResult | null }> {
+  const discovery = await discoverOllamaModels();
+  if (!discovery.running) {
+    return { discovery, sync: null };
+  }
+  const providers = loadCustomProvidersStore();
+  const registry = loadCustomRegistry();
+  const registryModels = readJsonSafe<Array<Record<string, unknown>>>(
+    MODELS_REGISTRY_FILE,
+    [],
+  );
+  const cfg = getRuntimeConfig();
+  const customAi = loadCustomAiConfig();
+  const totalRamGb = Number((os.totalmem() / 1024 ** 3).toFixed(2));
+
+  const sync = syncOllamaModelsWithStores({
+    models: discovery.models,
+    providers,
+    registry,
+    registryModels: Array.isArray(registryModels) ? registryModels : [],
+    ollamaBaseUrl: discovery.baseUrl,
+    options: {
+      forceOfflineMode: Boolean(options?.forceOfflineMode),
+      totalRamGb,
+      hasGroqKey: Boolean(cfg.groqApiKey),
+      hasCustomAssistant: Boolean(
+        customAi.chat.enabled && customAi.chat.baseUrl && customAi.chat.model,
+      ),
+      hasCustomCleanup: Boolean(
+        customAi.cleanup.enabled && customAi.cleanup.baseUrl && customAi.cleanup.model,
+      ),
+    },
+  });
+
+  saveCustomProvidersStore(sync.providers);
+  saveCustomRegistry(sync.registry);
+  writeJsonAtomic(MODELS_REGISTRY_FILE, sync.registryModels);
+
+  return { discovery, sync };
+}
+
+app.get("/api/ollama/discover", async (_req: Request, res: Response) => {
+  const discovery = await discoverOllamaModels();
+  const pCfg = loadProviderConfig();
+  const store = loadCustomProvidersStore();
+  const activeAssistantId = store.activeByCategory.assistant || "";
+  const activeAssistantProf = activeAssistantId
+    ? store.profiles.find((p) => p.id === activeAssistantId)
+    : undefined;
+  res.json({
+    ok: true,
+    ...discovery,
+    autoSyncOnStartup: pCfg.ollamaAutoSync !== false,
+    activeAssistantProfileId: activeAssistantId,
+    offlineModeActive: activeAssistantProf?.source === "ollama_auto",
+    activeAssistantModel: activeAssistantProf?.modelId || "",
+  });
+});
+
+app.post("/api/ollama/start", async (_req: Request, res: Response) => {
+  let discovery = await discoverOllamaModels();
+  if (!discovery.running) {
+    if (!discovery.installed) {
+      res.status(404).json({
+        ok: false,
+        error: "Ollama is not installed on this PC. Install from https://ollama.com/download.",
+        discovery,
+      });
+      return;
+    }
+    try {
+      const child = spawn("ollama", ["serve"], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      child.unref();
+      const deadline = Date.now() + 4000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 400));
+        discovery = await discoverOllamaModels();
+        if (discovery.running) break;
+      }
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Failed to start Ollama daemon.",
+        discovery,
+      });
+      return;
+    }
+  }
+  const { sync } = await runOllamaAutoConfigure();
+  res.json({
+    ok: discovery.running,
+    discovery,
+    sync: sync
+      ? {
+          addedCount: sync.addedCount,
+          updatedCount: sync.updatedCount,
+          removedCount: sync.removedCount,
+          activatedCategories: sync.activatedCategories,
+          fallbackCategories: sync.fallbackCategories,
+          activeByCategory: sync.providers.activeByCategory,
+        }
+      : null,
+  });
+});
+
+app.post(
+  "/api/ollama/auto-configure",
+  express.json({ limit: "16kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as {
+      forceOfflineMode?: boolean;
+      autoSyncOnStartup?: boolean;
+      switchBackToCloud?: boolean;
+    };
+    if (typeof body.autoSyncOnStartup === "boolean") {
+      saveProviderConfig({ ollamaAutoSync: body.autoSyncOnStartup });
+    }
+    if (body.switchBackToCloud) {
+      const store = loadCustomProvidersStore();
+      const nextActive = { ...store.activeByCategory };
+      for (const cat of Object.keys(nextActive)) {
+        const pid = nextActive[cat];
+        const prof = store.profiles.find((p) => p.id === pid);
+        if (prof?.source === "ollama_auto") {
+          delete nextActive[cat];
+        }
+      }
+      saveCustomProvidersStore({ ...store, activeByCategory: nextActive });
+      const discovery = await discoverOllamaModels();
+      res.json({
+        ok: true,
+        discovery,
+        activeByCategory: nextActive,
+        offlineModeActive: false,
+      });
+      return;
+    }
+
+    const { discovery, sync } = await runOllamaAutoConfigure({
+      forceOfflineMode: Boolean(body.forceOfflineMode),
+    });
+    res.json({
+      ok: true,
+      discovery,
+      activeByCategory: sync?.providers.activeByCategory ?? loadCustomProvidersStore().activeByCategory,
+      offlineModeActive: Boolean(body.forceOfflineMode),
+      sync: sync
+        ? {
+            addedCount: sync.addedCount,
+            updatedCount: sync.updatedCount,
+            removedCount: sync.removedCount,
+            activatedCategories: sync.activatedCategories,
+            fallbackCategories: sync.fallbackCategories,
+          }
+        : null,
+    });
+  },
+);
 
 app.post("/api/hf/cloud-run", express.json({ limit: "512kb" }), async (req: Request, res: Response) => {
   const body = (req.body ?? {}) as {
@@ -8014,6 +8255,17 @@ async function startServer() {
       `[AetherOS] Server listening on http://${HOST}:${PORT} (mode=${isProd ? "prod" : "dev"}, groq=${cfg.groqApiKey ? "configured" : "not-set"}, whisper=${cfg.whisperModel}, kokoroVoice=${cfg.kokoroVoice})`,
     );
     if (gatewayState.enabled) startGatewayServer();
+    if (loadProviderConfig().ollamaAutoSync !== false) {
+      void runOllamaAutoConfigure()
+        .then(({ discovery, sync }) => {
+          if (discovery.running && discovery.models.length > 0) {
+            console.log(
+              `[AetherOS] Ollama auto-sync: ${discovery.models.length} local model(s) detected (${discovery.models.map((m) => m.name).join(", ")}), added=${sync?.addedCount ?? 0}, updated=${sync?.updatedCount ?? 0}`,
+            );
+          }
+        })
+        .catch(() => {});
+    }
   });
 }
 

@@ -233,11 +233,59 @@ function describeMicError(err: unknown): string {
   return err instanceof Error ? err.message : "Could not access microphone.";
 }
 
+interface QuickAssistantOption {
+  id: string;
+  label: string;
+  source?: string;
+}
+
 export const AssistantPage: React.FC = () => {
   const { t } = useTranslation();
   const { settings, getSetting } = useSettings();
   const run = useSettingCommand();
   const [profilesOpen, setProfilesOpen] = useState(false);
+  const [quickModels, setQuickModels] = useState<QuickAssistantOption[]>([]);
+  const [activeQuickModelId, setActiveQuickModelId] = useState<string>("");
+
+  const refreshQuickModels = async () => {
+    try {
+      const r = await fetch("/api/providers/custom");
+      if (!r.ok) return;
+      const d = (await r.json()) as {
+        profiles?: Array<{
+          id: string;
+          name: string;
+          modelId: string;
+          category?: string;
+          categories?: string[];
+          source?: string;
+        }>;
+        activeByCategory?: Record<string, string>;
+      };
+      const list = (d.profiles ?? [])
+        .filter(
+          (p) =>
+            p.category === "assistant" ||
+            (Array.isArray(p.categories) && p.categories.includes("assistant")),
+        )
+        .map((p) => ({
+          id: p.id,
+          label: p.source === "ollama_auto" ? `Ollama · ${p.modelId}` : `${p.name} (${p.modelId})`,
+          source: p.source,
+        }));
+      setQuickModels(list);
+      setActiveQuickModelId(d.activeByCategory?.assistant || "");
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    void refreshQuickModels();
+    const onSync = () => void refreshQuickModels();
+    window.addEventListener("aether:ollama-synced", onSync);
+    return () => window.removeEventListener("aether:ollama-synced", onSync);
+  }, []);
   const [switching, setSwitching] = useState(false);
   const enabled = settings?.assistant_enabled ?? true;
   const ttsEnabled = settings?.assistant_tts_enabled ?? false;
@@ -2158,6 +2206,43 @@ export const AssistantPage: React.FC = () => {
                 : "Type a prompt or use voice input. Replies use Groq online and Kokoro or browser voice output."
             }
           >
+            {quickModels.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-muted/40 px-4 py-2 text-xs">
+                <span className="font-medium text-muted">Active Brain / Model:</span>
+                <select
+                  data-testid="command-center-model-switcher"
+                  value={activeQuickModelId}
+                  onChange={async (e) => {
+                    const nextId = e.target.value;
+                    setActiveQuickModelId(nextId);
+                    if (!nextId) {
+                      await fetch("/api/ollama/auto-configure", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ switchBackToCloud: true }),
+                      });
+                      setVoiceStatus("Switched to Cloud Default (Groq / Active).");
+                    } else {
+                      await fetch("/api/providers/custom/activate", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ category: "assistant", profileId: nextId }),
+                      });
+                      const picked = quickModels.find((m) => m.id === nextId);
+                      setVoiceStatus(`Switched Assistant model to ${picked?.label ?? nextId}.`);
+                    }
+                  }}
+                  className="rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink"
+                >
+                  <option value="">Cloud Default (Groq / Configured)</option>
+                  {quickModels.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="space-y-3 p-4">
               {/* Conversation thread */}
               {messages.length > 0 && (
