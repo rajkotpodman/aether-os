@@ -189,7 +189,7 @@ crc32fast = "=1.5.0"
 # graph (libloading via transitive deps, bzip2 via `zip`), so they add no new
 # native build; pinned to the versions the lockfile already resolves.
 libloading = "=0.8.9"
-bzip2 = "=0.5.2"
+bzip2 = "=0.6.1"
 # transcribe.cpp (ggml/GGUF) is the only speech-to-text engine: every local
 # model, the legacy whisper.cpp `.bin` files included, loads through it. This
 # base declaration is backend-less: default-features=false drops the macOS
