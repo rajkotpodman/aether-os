@@ -26,6 +26,10 @@ test("4-Tier Risk Classifier hard-blocks Tier 3, flags Tier 2, and allows Tier 0
   assert.equal(rmWin.tier, 3);
   assert.equal(rmWin.allowed, false);
 
+  const delWild = classifyToolRisk("run_powershell", { command: "del /f /q *" });
+  assert.equal(delWild.tier, 3);
+  assert.equal(delWild.allowed, false);
+
   const wg = classifyToolRisk("install_software", { queryOrUrl: "Git.Git" });
   assert.equal(wg.tier, 2);
   assert.equal(wg.requiresApproval, true);

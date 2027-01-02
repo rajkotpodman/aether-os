@@ -78,6 +78,10 @@ const TIER_3_DESTRUCTIVE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     re: /e:\\ai asistent\\ai-voice-assistant/i,
     reason: "Modifying protected reference workspace ai-voice-assistant is hard-blocked (Tier 3).",
   },
+  {
+    re: /\bdel\s+(?:\/[fqsa]+\s+)*\*(?:\.\*)?/i,
+    reason: "Wildcard force-delete (del /f /q *) is hard-blocked (Tier 3).",
+  },
 ];
 
 const TIER_0_READ_ONLY_TOOLS = new Set([
