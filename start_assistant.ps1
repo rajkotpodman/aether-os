@@ -44,7 +44,7 @@ if ($WithPhoneBridge) {
 }
 
 # 2. Start Tauri 2 Desktop App (which hosts the localhost-only 127.0.0.1:9420 bridge)
-$TauriExe = Join-Path $DesktopDir "src-tauri\target\release\speakoflow.exe"
+$TauriExe = Join-Path $DesktopDir "src-tauri\target\release\aetheros.exe"
 if (Test-Path $TauriExe) {
     $AppProc = Start-Process -FilePath $TauriExe -WorkingDirectory $DesktopDir -PassThru
     Write-Host "[DESKTOP-APP] Launched $TauriExe (PID=$($AppProc.Id))" -ForegroundColor Green
@@ -69,7 +69,7 @@ if (Test-Path $TauriExe) {
 } else {
     Write-Host "[DESKTOP-APP] Release binary not found at $TauriExe" -ForegroundColor Yellow
     Write-Host "  To start the desktop app with the 9420 bridge, run in desktop-app\:" -ForegroundColor Yellow
-    Write-Host "    cargo tauri dev     (or 'cargo tauri build' to create speakoflow.exe)" -ForegroundColor Yellow
+    Write-Host "    cargo tauri dev     (or 'cargo tauri build' to create aetheros.exe)" -ForegroundColor Yellow
 }
 
 Write-Host ""

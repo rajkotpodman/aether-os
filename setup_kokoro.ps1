@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " SpeakoFlow Local Kokoro-FastAPI Setup (Windows CPU) " -ForegroundColor Cyan
+Write-Host " AetherOS Local Kokoro-FastAPI Setup (Windows CPU) " -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host "Selected KOKORO_VOICE : $Voice"
 Write-Host "Target URL            : http://localhost:$Port"

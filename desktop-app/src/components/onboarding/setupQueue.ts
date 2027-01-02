@@ -147,7 +147,7 @@ const wire = async (task: SetupTask): Promise<void> => {
     case "cleanup":
       // Model first, then the feature: the reverse would briefly turn on a
       // cleanup pass with nothing to run it. `setCleanupLocalModel` also
-      // pairs SpeakoFlow Mini with the prompt it was trained on.
+      // pairs AetherOS Mini with the prompt it was trained on.
       check(await commands.setCleanupLocalModel(task.modelId ?? ""));
       check(await commands.changePostProcessEnabledSetting(true));
       break;

@@ -39,7 +39,7 @@ describe("prettyModelName", () => {
 
   test("leaves names that are already readable alone", () => {
     expect(prettyModelName("Gemma 4 E4B")).toBe("Gemma 4 E4B");
-    expect(prettyModelName("SpeakoFlow Mini")).toBe("SpeakoFlow Mini");
+    expect(prettyModelName("AetherOS Mini")).toBe("AetherOS Mini");
     expect(prettyModelName("Qwen3.5 0.8B")).toBe("Qwen3.5 0.8B");
   });
 
@@ -94,8 +94,8 @@ describe("splitLocalModelName", () => {
       name: "s1 mini",
       quant: "Q4_K_M",
     });
-    expect(splitLocalModelName("SpeakoFlow Mini")).toEqual({
-      name: "SpeakoFlow Mini",
+    expect(splitLocalModelName("AetherOS Mini")).toEqual({
+      name: "AetherOS Mini",
       quant: null,
     });
   });

@@ -301,7 +301,7 @@ async changePostProcessMinWordsSetting(words: number) : Promise<Result<null, str
  * One command rather than the three round-trips the UI used to make, because
  * the three have to agree: the provider must be the built-in engine, the model
  * must be assigned to it, and the selected cleanup prompt has to suit the model.
- * That last part is the reason this exists at all — SpeakoFlow Mini is trained
+ * That last part is the reason this exists at all — AetherOS Mini is trained
  * on one short prompt and is measurably worse when handed the long
  * general-purpose one, and the long prompt is what a general chat model needs to
  * stay on task. Getting that pairing wrong looks like "the model is bad", so the
@@ -322,7 +322,7 @@ async setCleanupLocalModel(modelId: string) : Promise<Result<null, string>> {
 /**
  * Restore a shipped cleanup prompt to the exact text the app ships.
  * 
- * Needed because the SpeakoFlow Mini prompt is editable like any other: a user
+ * Needed because the AetherOS Mini prompt is editable like any other: a user
  * who experiments with it (or pastes over it) otherwise has no way back to the
  * text the fine-tune was actually trained on, and no way to know they have
  * drifted from it.
@@ -4186,7 +4186,7 @@ smart_spacing?: boolean;
  */
 smart_spacing_fix_case?: boolean; 
 /**
- * Smart spacing: remove the period SpeakoFlow itself pasted at the end of
+ * Smart spacing: remove the period AetherOS itself pasted at the end of
  * an unfinished sentence ("I went to the.") when the next dictation
  * continues it.
  */
@@ -4194,7 +4194,7 @@ smart_spacing_join_sentences?: boolean; app_language?: string; experimental_enab
 /**
  * Experimental: let the middle, Back and Forward mouse buttons be a
  * shortcut's keys. Off, a stored mouse button is kept but not registered,
- * and the shortcut editor ignores the mouse. Only the SpeakoFlow Keys
+ * and the shortcut editor ignores the mouse. Only the AetherOS Keys
  * engine can see mouse buttons at all.
  */
 mouse_button_shortcuts?: boolean; show_tray_icon?: boolean; 
@@ -4216,7 +4216,7 @@ transcribe_gpu_device?: string | null; extra_recording_buffer_ms?: number;
  * Master switch for the assistant experience: the floating panel window,
  * its two hotkeys, spoken replies, profiles and personal memory.
  * 
- * Off makes SpeakoFlow dictation-only and, crucially, never creates the
+ * Off makes AetherOS dictation-only and, crucially, never creates the
  * always-on-top panel WebView — a whole renderer process plus whatever it
  * loads (the local TTS model above all) that otherwise lives for as long as
  * the app does. Kept separate from the provider/model settings on purpose:
@@ -5279,7 +5279,7 @@ active_days: number;
  */
 first_day: string | null }
 /**
- * What the SpeakoFlow keys engine is missing. Each needs its own fix.
+ * What the AetherOS keys engine is missing. Each needs its own fix.
  */
 export type KeyboardAccessGap = 
 /**
@@ -5933,7 +5933,7 @@ access_command: string;
  */
 commands: DesktopShortcutCommand[] }
 /**
- * Whether shortcuts pressed in other apps reach SpeakoFlow.
+ * Whether shortcuts pressed in other apps reach AetherOS.
  */
 export type ShortcutReach = 
 /**
@@ -5946,7 +5946,7 @@ export type ShortcutReach =
  */
 "wayland_x11_only" | 
 /**
- * The SpeakoFlow keys engine cannot open the keyboard devices.
+ * The AetherOS keys engine cannot open the keyboard devices.
  */
 "no_keyboard_access"
 export type SkipReason = 
@@ -5964,7 +5964,7 @@ export type SkipReason =
 "model_unusable"
 export type SoundTheme = 
 /**
- * SpeakoFlow's own start/stop cues — the default. Ships a matching lock
+ * AetherOS's own start/stop cues — the default. Ships a matching lock
  * cue (`popo_lock.wav`) used by every theme for tap-to-lock.
  */
 "dictation" | "marimba" | "pop" | "click" | "custom"

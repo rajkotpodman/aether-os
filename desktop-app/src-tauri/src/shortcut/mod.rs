@@ -1668,7 +1668,7 @@ pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<
 /// One command rather than the three round-trips the UI used to make, because
 /// the three have to agree: the provider must be the built-in engine, the model
 /// must be assigned to it, and the selected cleanup prompt has to suit the model.
-/// That last part is the reason this exists at all — SpeakoFlow Mini is trained
+/// That last part is the reason this exists at all — AetherOS Mini is trained
 /// on one short prompt and is measurably worse when handed the long
 /// general-purpose one, and the long prompt is what a general chat model needs to
 /// stay on task. Getting that pairing wrong looks like "the model is bad", so the
@@ -1711,8 +1711,8 @@ fn paired_shipped_prompt(specialist: bool, selected: &str) -> Option<&'static st
     let general_shipped = selected == settings::DEFAULT_POST_PROCESS_PROMPT_ID
         || selected == settings::READABLE_POST_PROCESS_PROMPT_ID;
     if specialist && general_shipped {
-        Some(settings::SPEAKOFLOW_MINI_PROMPT_ID)
-    } else if !specialist && selected == settings::SPEAKOFLOW_MINI_PROMPT_ID {
+        Some(settings::AETHEROS_MINI_PROMPT_ID)
+    } else if !specialist && selected == settings::AETHEROS_MINI_PROMPT_ID {
         Some(settings::RECOMMENDED_GENERAL_PROMPT_ID)
     } else {
         None
@@ -1721,7 +1721,7 @@ fn paired_shipped_prompt(specialist: bool, selected: &str) -> Option<&'static st
 
 /// Restore a shipped cleanup prompt to the exact text the app ships.
 ///
-/// Needed because the SpeakoFlow Mini prompt is editable like any other: a user
+/// Needed because the AetherOS Mini prompt is editable like any other: a user
 /// who experiments with it (or pastes over it) otherwise has no way back to the
 /// text the fine-tune was actually trained on, and no way to know they have
 /// drifted from it.

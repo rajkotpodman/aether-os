@@ -73,14 +73,14 @@ export function looksLikeEmail(email: string): boolean {
 
 /** One line for the "Include app version and system" checkbox. */
 export const describeSystem = (info: FeedbackSystemInfo) =>
-  `SpeakoFlow ${info.app_version} · ${info.os} · ${info.arch} · ${info.install}`;
+  `AetherOS ${info.app_version} · ${info.os} · ${info.arch} · ${info.install}`;
 
 // ── Draft ────────────────────────────────────────────────────────────────
 // Closing the dialog, a failed send, or an app restart must not throw away a
 // bug report someone took the time to write.
 
-const DRAFT_KEY = "speakoflow.feedback.draft";
-const EMAIL_KEY = "speakoflow.feedback.email";
+const DRAFT_KEY = "aetheros.feedback.draft";
+const EMAIL_KEY = "aetheros.feedback.email";
 
 export interface FeedbackDraft {
   kind: FeedbackKind;

@@ -1,4 +1,4 @@
-//! Tauri command & Kill-Switch bridge into `pc_robot` while preserving all SpeakoFlow voice features.
+//! Tauri command & Kill-Switch bridge into `pc_robot` while preserving all AetherOS voice features.
 
 use once_cell::sync::Lazy;
 use pc_robot::{
@@ -79,7 +79,7 @@ fn find_server_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
     if let Ok(res_dir) = app.path().resource_dir() {
         candidates.push(res_dir);
     }
-    if let Ok(custom_dir) = std::env::var("SPEAKOFLOW_SERVER_DIR") {
+    if let Ok(custom_dir) = std::env::var("AETHEROS_SERVER_DIR") {
         if !custom_dir.trim().is_empty() {
             candidates.push(PathBuf::from(custom_dir.trim()));
         }

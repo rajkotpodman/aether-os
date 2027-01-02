@@ -1161,9 +1161,9 @@ class AIBrainService:
                 proc: Optional[subprocess.Popen[Any]] = None
                 try:
                     env = os.environ.copy()
-                    env["SPEAKOFLOW_TTS_TEXT"] = cleaned
-                    env["SPEAKOFLOW_TTS_VOL"] = str(profile["sapi_volume"])
-                    env["SPEAKOFLOW_TTS_RATE"] = str(profile["sapi_rate"])
+                    env["AETHEROS_TTS_TEXT"] = cleaned
+                    env["AETHEROS_TTS_VOL"] = str(profile["sapi_volume"])
+                    env["AETHEROS_TTS_RATE"] = str(profile["sapi_rate"])
                     proc = subprocess.Popen(
                         [
                             "powershell",
@@ -1172,9 +1172,9 @@ class AIBrainService:
                             "-Command",
                             "Add-Type -AssemblyName System.Speech; "
                             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-                            "$s.Volume = [int]$env:SPEAKOFLOW_TTS_VOL; "
-                            "$s.Rate = [int]$env:SPEAKOFLOW_TTS_RATE; "
-                            "$s.Speak($env:SPEAKOFLOW_TTS_TEXT)",
+                            "$s.Volume = [int]$env:AETHEROS_TTS_VOL; "
+                            "$s.Rate = [int]$env:AETHEROS_TTS_RATE; "
+                            "$s.Speak($env:AETHEROS_TTS_TEXT)",
                         ],
                         env=env,
                         stdout=subprocess.DEVNULL,

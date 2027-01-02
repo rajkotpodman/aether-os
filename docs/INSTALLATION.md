@@ -1,19 +1,14 @@
 # Windows 10/11 Installation Guide
 
-Complete setup guide for running **SpeakoFlow (`v0.3.0`)** on Windows 10/11 x64 (including 8 GB RAM laptops).
+Complete setup guide for running **AetherOS (`v0.3.0`)** on Windows 10/11 x64 (including 8 GB RAM laptops).
 
 ---
 
 ## Option 1: Install Pre-Built Release (Easiest)
 
-1. Download the latest **`.exe` (NSIS)** or **`.msi`** installer from **[v0.3.0 GitHub Release](https://github.com/rajkotpodman/ai-voice-assistant/releases/tag/v0.3.0)** ([`SpeakoFlow_0.3.0_x64-setup.exe`](https://github.com/rajkotpodman/ai-voice-assistant/releases/download/v0.3.0/SpeakoFlow_0.3.0_x64-setup.exe) · [`SpeakoFlow_0.3.0_x64_en-US.msi`](https://github.com/rajkotpodman/ai-voice-assistant/releases/download/v0.3.0/SpeakoFlow_0.3.0_x64_en-US.msi)).
+1. Download the latest **`.exe` (NSIS)** or **`.msi`** installer from **[v0.3.0 GitHub Release](https://github.com/rajkotpodman/ai-voice-assistant/releases/tag/v0.3.0)** ([`AetherOS_0.3.0_x64-setup.exe`](https://github.com/rajkotpodman/ai-voice-assistant/releases/download/v0.3.0/AetherOS_0.3.0_x64-setup.exe) · [`AetherOS_0.3.0_x64_en-US.msi`](https://github.com/rajkotpodman/ai-voice-assistant/releases/download/v0.3.0/AetherOS_0.3.0_x64_en-US.msi)).
 2. Run the installer. *(If Windows SmartScreen shows a warning on an unsigned community release, click **More info → Run anyway**.)*
-3. Open **SpeakoFlow → Models / Settings** and enter your API keys (e.g., `GROQ_API_KEY`, Gemini, OpenAI, Anthropic, or point to local **Ollama** + **Kokoro-FastAPI**).
-
-<p align="center">
-  <img src="../screenshot/Screenshot%20(87).png" alt="SpeakoFlow Home Dashboard" width="48%" />
-  <img src="../screenshot/Screenshot%20(97).png" alt="SpeakoFlow Models Hub" width="48%" />
-</p>
+3. Open **AetherOS → Models / Settings** and enter your API keys (e.g., `GROQ_API_KEY`, Gemini, OpenAI, Anthropic, or point to local **Ollama** + **Kokoro-FastAPI**).
 
 ---
 
@@ -106,7 +101,7 @@ When offline (or configured via **Models → Custom API**):
    ollama pull qwen2.5:3b
    ```
    Set Base URL to `http://localhost:11434/v1` in **Models → Assistant** or **AI Cleanup**.
-2. **Kokoro-FastAPI (TTS):** Start locally on `http://localhost:8880` (or run `.\setup_kokoro.ps1`). If Kokoro isn't running, SpeakoFlow automatically falls back to Windows SAPI or browser speech synthesis.
+2. **Kokoro-FastAPI (TTS):** Start locally on `http://localhost:8880` (or run `.\setup_kokoro.ps1`). If Kokoro isn't running, AetherOS automatically falls back to Windows SAPI or browser speech synthesis.
 3. **faster-whisper (STT):** Select `faster-whisper` (`tiny`, `base`, `small`, `medium`, `large-v3-turbo`) or point `+ Custom STT Model...` to your local `/audio/transcriptions` server.
 
 ---

@@ -557,7 +557,7 @@ export const AssistantPage: React.FC = () => {
           const updated = (await resp.json()) as VoicePrefs;
           setVoicePrefs(updated);
           window.dispatchEvent(
-            new CustomEvent("speakoflow:wake-prefs-updated", {
+            new CustomEvent("aetheros:wake-prefs-updated", {
               detail: {
                 wakeWordEnabled: updated.wakeWordEnabled,
                 wakeWordModel: updated.wakeWordModel,
@@ -670,7 +670,7 @@ export const AssistantPage: React.FC = () => {
       const availableVoices = window.speechSynthesis.getVoices();
       let savedCustomVoiceName = "";
       try {
-        const raw = window.localStorage.getItem("speakoflow.customAiProviders.v1");
+        const raw = window.localStorage.getItem("aetheros.customAiProviders.v1");
         if (raw) {
           const parsed = JSON.parse(raw) as { tts?: { voice?: string } };
           savedCustomVoiceName = parsed?.tts?.voice?.trim() ?? "";
@@ -768,7 +768,7 @@ export const AssistantPage: React.FC = () => {
         .find((m) => m.role === "assistant");
       const rawText =
         (explicitText ?? lastAssistant?.content ?? "").trim() ||
-        "Hello! SpeakoFlow voice reply is working.";
+        "Hello! AetherOS voice reply is working.";
       const text = cleanTextForSpeech(rawText);
       const profile = computeLocalWhisperProfile(
         voicePrefs.whisperMode,
@@ -943,7 +943,7 @@ export const AssistantPage: React.FC = () => {
       try {
         let localProviderPatch: Record<string, string> = {};
         try {
-          const cached = window.localStorage.getItem("speakoflow.customAiProviders.v1");
+          const cached = window.localStorage.getItem("aetheros.customAiProviders.v1");
           if (cached) {
             const parsed = JSON.parse(cached) as {
               chat?: { enabled?: boolean; preset?: string; baseUrl?: string; model?: string };
@@ -2071,10 +2071,10 @@ export const AssistantPage: React.FC = () => {
         void handleToggleVoiceInput();
       }
     };
-    window.addEventListener("speakoflow:start-live-talk", onAutoLiveTalk);
+    window.addEventListener("aetheros:start-live-talk", onAutoLiveTalk);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("speakoflow:start-live-talk", onAutoLiveTalk);
+      window.removeEventListener("aetheros:start-live-talk", onAutoLiveTalk);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [sendPromptText, toggleContinuousTalk]);
@@ -3048,7 +3048,7 @@ export const AssistantPage: React.FC = () => {
                     setVoicePrefs((prev) => ({ ...prev, wakeWordModel: val }));
                     if (val.trim()) {
                       window.dispatchEvent(
-                        new CustomEvent("speakoflow:wake-prefs-updated", {
+                        new CustomEvent("aetheros:wake-prefs-updated", {
                           detail: { wakeWordModel: val.trim() },
                         }),
                       );

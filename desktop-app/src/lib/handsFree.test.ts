@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AppSettings } from "@/bindings";
 import { extendKeys, handsFree, keysToSave, mainKey } from "./handsFree";
 
-/** Enough settings for the rule: the Windows defaults on SpeakoFlow Keys. */
+/** Enough settings for the rule: the Windows defaults on AetherOS Keys. */
 const settings = (
   bindings: Record<string, string>,
   extra: Partial<AppSettings> = {},

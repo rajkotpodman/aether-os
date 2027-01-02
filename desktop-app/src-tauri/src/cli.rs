@@ -1,7 +1,7 @@
 use clap::Parser;
 
 #[derive(Parser, Debug, Clone, Default)]
-#[command(name = "speakoflow", about = "SpeakoFlow - Speech to Text")]
+#[command(name = "aetheros", about = "AetherOS - Speech to Text")]
 pub struct CliArgs {
     /// Start with the main window hidden
     #[arg(long)]
@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn parses_toggle_assistant() {
-        let args = CliArgs::try_parse_from(["speakoflow", "--toggle-assistant"])
+        let args = CliArgs::try_parse_from(["aetheros", "--toggle-assistant"])
             .expect("--toggle-assistant should be a supported background command");
         assert!(args.toggle_assistant);
     }
@@ -71,7 +71,7 @@ mod tests {
     /// on Linux (Wayland), where the app's own keys cannot be heard.
     #[test]
     fn parses_toggle_call() {
-        let args = CliArgs::try_parse_from(["speakoflow", "--toggle-call"])
+        let args = CliArgs::try_parse_from(["aetheros", "--toggle-call"])
             .expect("--toggle-call should be a supported background command");
         assert!(args.toggle_call);
     }

@@ -11,7 +11,7 @@
       },
     },
     "desktop-app": {
-      "name": "speakoflow",
+      "name": "aetheros",
       "version": "2.2.0",
       "dependencies": {
         "@fontsource-variable/inter": "^5.2.8",
@@ -1123,7 +1123,7 @@
 
     "space-separated-tokens": ["space-separated-tokens@2.0.2", "", {}, "sha512-PEGlAwrG8yXGXRjW32fGbg66JAlOAwbObuqVoJpv/mRgoWDQfgH1wDPvtzWyUSNAXBGSk8h755YDbbcEy3SH2Q=="],
 
-    "speakoflow": ["speakoflow@workspace:desktop-app"],
+    "aetheros": ["aetheros@workspace:desktop-app"],
 
     "sprintf-js": ["sprintf-js@1.1.3", "", {}, "sha512-Oo+0REFV59/rz3gfJNKQiBlwfHaSESl1pcGyABQsnnIfWOFt6JNj5gCog2U6MLZ//IGYD+nA8nI+mTShREReaA=="],
 

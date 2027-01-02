@@ -32,7 +32,7 @@
 //! deliberately add **no** provider setting of their own — a fourth brain to
 //! configure would be a worse feature than a shared one. They used to share
 //! dictation cleanup's resolution (cleanup first), which sent every meeting to
-//! SpeakoFlow Mini whenever it was the cleanup model; see that function for what
+//! AetherOS Mini whenever it was the cleanup model; see that function for what
 //! that produced.
 
 use std::collections::HashSet;

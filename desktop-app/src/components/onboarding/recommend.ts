@@ -55,7 +55,7 @@ export const SETUP_MODELS = {
     english: "parakeet-unified-en-0.6b-gguf",
     multilingual: "nemotron-3.5-asr-streaming-0.6b-gguf",
   },
-  cleanup: "speakoflow-mini",
+  cleanup: "aetheros-mini",
   assistant: {
     quick: "gemma-4-e2b",
     balanced: "gemma-4-e4b",

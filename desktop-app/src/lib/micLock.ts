@@ -36,7 +36,7 @@ export function forceReleaseMicLock(): void {
 function broadcastMicState(active: boolean, owner: MicOwner): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent("speakoflow:recording-state", {
+    new CustomEvent("aetheros:recording-state", {
       detail: { active, owner },
     }),
   );

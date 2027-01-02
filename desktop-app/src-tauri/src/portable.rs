@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use tauri::Manager;
 
-/// Portable mode support for SpeakoFlow.
+/// Portable mode support for AetherOS.
 ///
 /// When a file named `portable` exists next to the executable, all user data
 /// (settings, models, recordings, database, logs) is stored in a `Data/`
@@ -11,8 +11,8 @@ use tauri::Manager;
 /// Magic string written into new portable marker files. Reading also accepts
 /// the legacy `"Handy Portable Mode"` string (see `is_valid_portable_marker`)
 /// so portable installs created under the old "Handy" branding keep working
-/// after an update to SpeakoFlow.
-const PORTABLE_MARKER_MAGIC: &str = "SpeakoFlow Portable Mode";
+/// after an update to AetherOS.
+const PORTABLE_MARKER_MAGIC: &str = "AetherOS Portable Mode";
 
 static PORTABLE_DATA_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
 
@@ -87,9 +87,9 @@ pub fn resolve_app_data(app: &tauri::AppHandle, relative: &str) -> Result<PathBu
 }
 
 /// Check if a marker file path contains the portable magic string. Accepts
-/// both the current `SpeakoFlow Portable Mode` string and the legacy
+/// both the current `AetherOS Portable Mode` string and the legacy
 /// `Handy Portable Mode` string written by portable installs created before
-/// the SpeakoFlow rebrand, so existing portable installs are not broken by
+/// the AetherOS rebrand, so existing portable installs are not broken by
 /// an update.
 /// Extracted for testability.
 fn is_valid_portable_marker(path: &std::path::Path) -> bool {
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn test_valid_magic_string_enables_portable() {
-        let dir = std::env::temp_dir().join("speakoflow_test_valid");
+        let dir = std::env::temp_dir().join("aetheros_test_valid");
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
@@ -119,9 +119,9 @@ mod tests {
 
     #[test]
     fn test_legacy_handy_magic_string_still_enables_portable() {
-        // Portable installs created before the SpeakoFlow rebrand wrote the
+        // Portable installs created before the AetherOS rebrand wrote the
         // old "Handy Portable Mode" string — must keep working after update.
-        let dir = std::env::temp_dir().join("speakoflow_test_legacy_handy");
+        let dir = std::env::temp_dir().join("aetheros_test_legacy_handy");
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn test_empty_file_does_not_enable_portable() {
-        let dir = std::env::temp_dir().join("speakoflow_test_empty");
+        let dir = std::env::temp_dir().join("aetheros_test_empty");
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         std::fs::File::create(&marker).unwrap();
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn test_wrong_content_does_not_enable_portable() {
-        let dir = std::env::temp_dir().join("speakoflow_test_wrong");
+        let dir = std::env::temp_dir().join("aetheros_test_wrong");
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn test_legacy_empty_marker_without_data_dir_does_not_enable_portable() {
         // Empty marker alone (scoop scenario) — no Data/ dir → not portable
-        let dir = std::env::temp_dir().join("speakoflow_test_legacy_no_data");
+        let dir = std::env::temp_dir().join("aetheros_test_legacy_no_data");
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         std::fs::File::create(&marker).unwrap();
@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn test_magic_string_with_whitespace_enables_portable() {
-        let dir = std::env::temp_dir().join("speakoflow_test_ws");
+        let dir = std::env::temp_dir().join("aetheros_test_ws");
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();

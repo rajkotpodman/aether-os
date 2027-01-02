@@ -353,16 +353,16 @@ pub const RECOMMENDED_MULTILINGUAL_MODEL_ID: &str = "nemotron-3.5-asr-streaming-
 /// not emit the normal download-failed toast.
 pub const DOWNLOAD_CANCELLED_ERROR: &str = "Download cancelled";
 
-/// SpeakoFlow Mini — the bundled dictation-cleanup fine-tune.
+/// AetherOS Mini — the bundled dictation-cleanup fine-tune.
 ///
 /// It is a `LlamaCpp` model like the chat models, but it is not a chat model:
 /// 0.8B parameters trained on exactly one transform (raw English dictation →
 /// cleaned English text) with one short system prompt. That makes it the
 /// recommended AI-cleanup engine and a poor assistant, which is why the two
 /// catalogs feature different models even though they share one download list.
-pub const SPEAKOFLOW_MINI_MODEL_ID: &str = "speakoflow-mini";
+pub const AETHEROS_MINI_MODEL_ID: &str = "aetheros-mini";
 
-// Download coordinates for SpeakoFlow Mini, kept together so re-pointing at a
+// Download coordinates for AetherOS Mini, kept together so re-pointing at a
 // new build is a four-line change.
 //
 // Q8_0 is the reference build: it is the file every published evaluation number
@@ -371,13 +371,13 @@ pub const SPEAKOFLOW_MINI_MODEL_ID: &str = "speakoflow-mini";
 // resolve — while 7.3% of Q4_K_M outputs differ from Q8_0. So the smaller files
 // are not measurably worse, they are just unmeasured, and the default should be
 // the build the numbers belong to.
-const SPEAKOFLOW_MINI_REPO_ID: &str = "SpeakoFlow/speakoflow-mini";
-const SPEAKOFLOW_MINI_FILENAME: &str = "SpeakoFlow-Mini-0.8B-Q8_0.gguf";
+const AETHEROS_MINI_REPO_ID: &str = "AetherOS/aetheros-mini";
+const AETHEROS_MINI_FILENAME: &str = "AetherOS-Mini-0.8B-Q8_0.gguf";
 /// 833,591,776 bytes, reported in MiB like every other catalog entry.
-const SPEAKOFLOW_MINI_SIZE_MB: u64 = 795;
+const AETHEROS_MINI_SIZE_MB: u64 = 795;
 /// SHA-256 of the Q8_0 reference build, so a truncated or substituted download
 /// is caught instead of silently becoming the cleanup engine.
-const SPEAKOFLOW_MINI_SHA256: &str =
+const AETHEROS_MINI_SHA256: &str =
     "696769bb6911f51bc231b112926e934cf7bfc760e6cdfa24212907bc5ad41fc9";
 
 /// Every model known to be fine-tuned specifically for dictation cleanup.
@@ -387,15 +387,15 @@ const SPEAKOFLOW_MINI_SHA256: &str =
 /// app's own steering (final-output contract, JSON schema) is dropped, because
 /// each of those exists to keep a general-purpose chat model on task and each
 /// one fights a model already trained for it.
-const CLEANUP_SPECIALIST_MODEL_IDS: &[&str] = &[SPEAKOFLOW_MINI_MODEL_ID];
+const CLEANUP_SPECIALIST_MODEL_IDS: &[&str] = &[AETHEROS_MINI_MODEL_ID];
 
 /// Whether `model` is a dictation-cleanup fine-tune.
 ///
 /// Matched on a normalized *name* rather than only the catalog id, so the same
 /// weights are recognized however the user got hold of them: the bundled
-/// download (`speakoflow-mini`), a `.gguf` they imported from disk
-/// (`SpeakoFlow-Mini-Q8_0.gguf`), or a model served by their own Ollama / LM
-/// Studio endpoint (`speakoflow_mini:latest`). Prompting is a property of the
+/// download (`aetheros-mini`), a `.gguf` they imported from disk
+/// (`AetherOS-Mini-Q8_0.gguf`), or a model served by their own Ollama / LM
+/// Studio endpoint (`aetheros_mini:latest`). Prompting is a property of the
 /// weights, so recognizing it must not depend on the delivery route.
 pub fn is_cleanup_specialist(model: &str) -> bool {
     let normalized: String = model
@@ -481,7 +481,7 @@ fn is_retired_model(info: &ModelInfo) -> bool {
 pub fn ensure_selectable(info: &ModelInfo) -> Result<(), String> {
     if is_retired_model(info) {
         return Err(format!(
-            "{} uses an engine SpeakoFlow no longer includes and can't be used.{}",
+            "{} uses an engine AetherOS no longer includes and can't be used.{}",
             info.name,
             replacement_hint(&info.id)
         ));
@@ -1468,7 +1468,7 @@ impl ModelManager {
         .map(String::from)
         .collect();
 
-        // SpeakoFlow Mini — our own dictation-cleanup fine-tune.
+        // AetherOS Mini — our own dictation-cleanup fine-tune.
         //
         // Listed first because it is the recommended AI-cleanup engine, and it
         // is deliberately NOT recommended for the assistant: at 0.8B, trained on
@@ -1480,20 +1480,20 @@ impl ModelManager {
         // English only: the fine-tune saw no other language, so cleanup on a
         // non-English dictation should stay on a general multilingual model.
         available_models.insert(
-            SPEAKOFLOW_MINI_MODEL_ID.to_string(),
+            AETHEROS_MINI_MODEL_ID.to_string(),
             ModelInfo {
-                id: SPEAKOFLOW_MINI_MODEL_ID.to_string(),
-                name: "SpeakoFlow Mini".to_string(),
+                id: AETHEROS_MINI_MODEL_ID.to_string(),
+                name: "AetherOS Mini".to_string(),
                 description:
                     "Our own dictation-cleanup model. Tiny, fast, and trained for one job: turning spoken English into clean written English. English only."
                         .to_string(),
-                filename: SPEAKOFLOW_MINI_FILENAME.to_string(),
+                filename: AETHEROS_MINI_FILENAME.to_string(),
                 url: Some(format!(
                     "https://huggingface.co/{}/resolve/main/{}",
-                    SPEAKOFLOW_MINI_REPO_ID, SPEAKOFLOW_MINI_FILENAME
+                    AETHEROS_MINI_REPO_ID, AETHEROS_MINI_FILENAME
                 )),
-                sha256: Some(SPEAKOFLOW_MINI_SHA256.to_string()),
-                size_mb: SPEAKOFLOW_MINI_SIZE_MB,
+                sha256: Some(AETHEROS_MINI_SHA256.to_string()),
+                size_mb: AETHEROS_MINI_SIZE_MB,
                 is_downloaded: false,
                 is_downloading: false,
                 partial_size: 0,
@@ -3223,7 +3223,7 @@ id: "gemma-3-4b".to_string(),
         let found = scan_folder(&root, &skip_dirs).len();
         if found == 0 {
             return Err(anyhow::anyhow!(
-                "No models found in that folder. SpeakoFlow looks for .gguf and Whisper .bin files."
+                "No models found in that folder. AetherOS looks for .gguf and Whisper .bin files."
             ));
         }
 
@@ -3413,7 +3413,7 @@ id: "gemma-3-4b".to_string(),
         Ok(())
     }
 
-    /// Ordered list of URLs to try when downloading a model: SpeakoFlow's own
+    /// Ordered list of URLs to try when downloading a model: AetherOS's own
     /// mirror first (if one is published), then the canonical source, then
     /// the catalog's mirrors. The downloader tries each in turn (retrying
     /// transient failures), so a flaky primary self-heals or falls back.
@@ -3451,7 +3451,7 @@ id: "gemma-3-4b".to_string(),
     /// downloader retries and resumes automatically.
     ///
     /// To activate a mirror: upload the exact model file as a GitHub release
-    /// asset on the SpeakoFlow repo, then return its `browser_download_url`
+    /// asset on the AetherOS repo, then return its `browser_download_url`
     /// here. Until then this returns `None` and the canonical URL is used.
     // Intentional template: the match is a placeholder for per-model mirror
     // arms that maintainers uncomment once assets are uploaded, so keep it even
@@ -3604,7 +3604,7 @@ id: "gemma-3-4b".to_string(),
                             // chunk completes. Crediting whole chunks made the
                             // counter move in 8 MiB steps, and because eight
                             // workers start together those steps arrive in
-                            // bursts: measured on the 795 MiB SpeakoFlow Mini
+                            // bursts: measured on the 795 MiB AetherOS Mini
                             // download, the counter did not move at all for the
                             // first ~2s and then jumped between 8 and 56 MiB per
                             // second on a transfer that was steady at 29 MB/s.
@@ -4966,8 +4966,8 @@ mod tests {
     fn downloading_model_info(model_id: &str) -> ModelInfo {
         let mut info = ModelManager::local_record_to_model_info(&LocalModelRecord {
             id: model_id.to_string(),
-            name: "SpeakoFlow Mini".to_string(),
-            path: "C:/models/SpeakoFlow-Mini-0.8B-Q8_0.gguf".to_string(),
+            name: "AetherOS Mini".to_string(),
+            path: "C:/models/AetherOS-Mini-0.8B-Q8_0.gguf".to_string(),
             engine_type: EngineType::LlamaCpp,
             size_mb: 795,
             mmproj_path: None,
@@ -4995,7 +4995,7 @@ mod tests {
         let available_models: Mutex<HashMap<String, ModelInfo>> = Mutex::new(HashMap::new());
         let cancel_flags: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>> =
             Arc::new(Mutex::new(HashMap::new()));
-        let model_id = "speakoflow-mini";
+        let model_id = "aetheros-mini";
 
         available_models
             .lock()
@@ -5051,7 +5051,7 @@ mod tests {
         let available_models: Mutex<HashMap<String, ModelInfo>> = Mutex::new(HashMap::new());
         let cancel_flags: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>> =
             Arc::new(Mutex::new(HashMap::new()));
-        let model_id = "speakoflow-mini";
+        let model_id = "aetheros-mini";
 
         available_models
             .lock()

@@ -1,12 +1,12 @@
 name: Bug Report
-description: Report a bug or unexpected behavior in SpeakoFlow
+description: Report a bug or unexpected behavior in AetherOS
 title: "[Bug]: "
 labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve SpeakoFlow! Please fill out the details below so we can reproduce and fix the issue quickly.
+        Thanks for helping improve AetherOS! Please fill out the details below so we can reproduce and fix the issue quickly.
   - type: input
     id: version
     attributes:

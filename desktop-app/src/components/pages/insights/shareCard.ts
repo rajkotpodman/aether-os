@@ -34,7 +34,7 @@ import {
  * posts.
  */
 
-const FAMILY = "SpeakoFlow Card";
+const FAMILY = "AetherOS Card";
 const FONT = `"${FAMILY}", "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 interface Palette {

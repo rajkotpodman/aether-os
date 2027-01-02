@@ -68,7 +68,7 @@ fn build_custom_word_match_keys(word: &str, word_index: usize) -> Vec<CustomWord
 /// shares a character with a custom word. Those keys are skipped here (the
 /// custom word still reaches models that take a native decode prompt).
 ///
-/// Upstream Handy limits this to ASCII. SpeakoFlow keeps other space-separated
+/// Upstream Handy limits this to ASCII. AetherOS keeps other space-separated
 /// scripts (Devanagari, Cyrillic, accented Latin, Hangul…) because a Nepali or
 /// Russian name is exactly the kind of word people add; lengths are measured in
 /// characters, not bytes, so those scripts are scored on the same scale as
@@ -1286,10 +1286,10 @@ mod tests {
             apply_custom_words("ask ChatGPT to do it", &words, 0.18),
             "ask ChatGPT to do it"
         );
-        let words = vec!["SpeakoFlow".to_string()];
+        let words = vec!["AetherOS".to_string()];
         assert_eq!(
-            apply_custom_words("Tell SpeakoFlow to stop", &words, 0.18),
-            "Tell SpeakoFlow to stop"
+            apply_custom_words("Tell AetherOS to stop", &words, 0.18),
+            "Tell AetherOS to stop"
         );
     }
 
@@ -1308,7 +1308,7 @@ mod tests {
 
     #[test]
     fn test_apply_custom_words_devanagari_is_matched_by_characters() {
-        // Non-ASCII words stay eligible (SpeakoFlow keeps them on), scored by
+        // Non-ASCII words stay eligible (AetherOS keeps them on), scored by
         // character count: one substitution in a six-character name is 1/6.
         let words = vec!["अभिषेक".to_string()];
         assert_eq!(

@@ -220,9 +220,9 @@ const NONE_PROMPT_ID = "none";
  * user's own prompt has no "original".
  */
 const SHIPPED_PROMPT_IDS = new Set([
-  "speakoflow_readable",
+  "aetheros_readable",
   "default_improve_transcriptions",
-  "speakoflow_mini_cleanup",
+  "aetheros_mini_cleanup",
 ]);
 
 const PostProcessingSettingsPromptsComponent: React.FC = () => {
@@ -381,7 +381,7 @@ const PostProcessingSettingsPromptsComponent: React.FC = () => {
   /**
    * Put a shipped prompt back to the text the app ships.
    *
-   * Matters most for the SpeakoFlow Mini prompt: it is editable like any other,
+   * Matters most for the AetherOS Mini prompt: it is editable like any other,
    * but it is also the exact string the model was trained against, so a user who
    * experimented with it needs a way back that doesn't involve retyping it from
    * the release notes.

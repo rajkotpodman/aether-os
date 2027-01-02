@@ -1,5 +1,5 @@
 /**
- * The SpeakoFlow wordmark as vector paths, copied from
+ * The AetherOS wordmark as vector paths, copied from
  * `Logo/final-v2/lockup.svg`, so a card can set it in whatever colour its
  * ground needs. In that file the icon is an 88-unit square at the origin and
  * the two words sit at `WORDMARK_ORIGIN`; one unit is one pixel of the

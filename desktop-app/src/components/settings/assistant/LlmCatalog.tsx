@@ -59,7 +59,7 @@ const RECOMMENDED_ASSISTANT_MODELS = [
 /** Our own fine-tune, then the smallest general models that do the job:
  *  cleanup runs after every dictation, so latency beats capability. */
 const RECOMMENDED_CLEANUP_MODELS = [
-  { id: "speakoflow-mini", isRecommended: true },
+  { id: "aetheros-mini", isRecommended: true },
   { id: "gemma-3-1b", isRecommended: false },
   { id: "gemma-4-e2b", isRecommended: false },
 ] as const;

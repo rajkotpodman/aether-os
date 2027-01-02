@@ -39,8 +39,8 @@ export interface AvatarStateMessage {
   ts: number;
 }
 
-const CHANNEL_NAME = "speakoflow-avatar-state";
-const PREFS_KEY = "speakoflow_avatar_prefs_v1";
+const CHANNEL_NAME = "aetheros-avatar-state";
+const PREFS_KEY = "aetheros_avatar_prefs_v1";
 
 const DEFAULT_PREFS: AvatarPrefs = {
   enabled: true,
@@ -190,7 +190,7 @@ export function publishAvatarState(
     ch.close();
   }
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("speakoflow-avatar-state", { detail: msg }));
+    window.dispatchEvent(new CustomEvent("aetheros-avatar-state", { detail: msg }));
   }
 }
 
@@ -209,7 +209,7 @@ export function subscribeAvatarMessages(
     if (custom.detail) onMessage(custom.detail);
   };
   if (typeof window !== "undefined") {
-    window.addEventListener("speakoflow-avatar-state", handleDom);
+    window.addEventListener("aetheros-avatar-state", handleDom);
   }
   return () => {
     if (ch) {
@@ -217,7 +217,7 @@ export function subscribeAvatarMessages(
       ch.close();
     }
     if (typeof window !== "undefined") {
-      window.removeEventListener("speakoflow-avatar-state", handleDom);
+      window.removeEventListener("aetheros-avatar-state", handleDom);
     }
   };
 }

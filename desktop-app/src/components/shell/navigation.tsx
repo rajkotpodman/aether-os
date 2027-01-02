@@ -39,7 +39,7 @@ export type PageId =
   | "cleanup"
   | "dictionary";
 
-/** The four jobs a model does in SpeakoFlow — one tab each on Models. */
+/** The four jobs a model does in AetherOS — one tab each on Models. */
 export type ModelSlot = "stt" | "cleanup" | "assistant" | "voice";
 
 export const MODEL_SLOTS: ModelSlot[] = [

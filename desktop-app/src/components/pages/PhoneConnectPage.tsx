@@ -278,7 +278,7 @@ export const PhoneConnectPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `speakoflow_calls.${fmt}`;
+    a.download = `aetheros_calls.${fmt}`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -521,7 +521,7 @@ export const PhoneConnectPage: React.FC = () => {
                 onChange={(e) => setPrefs((p) => ({ ...p, callVoice: e.target.value }))}
                 className="w-full rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
               >
-                <option value="">Default SpeakoFlow Voice</option>
+                <option value="">Default AetherOS Voice</option>
                 <option value="hi-IN-SwaraNeural">Hindi Female (hi-IN-SwaraNeural)</option>
                 <option value="hi-IN-MadhurNeural">Hindi Male (hi-IN-MadhurNeural)</option>
                 <option value="gu-IN-DhwaniNeural">Gujarati Female (gu-IN-DhwaniNeural)</option>

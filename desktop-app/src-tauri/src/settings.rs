@@ -1182,7 +1182,7 @@ impl ModelUnloadTimeout {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum SoundTheme {
-    /// SpeakoFlow's own start/stop cues — the default. Ships a matching lock
+    /// AetherOS's own start/stop cues — the default. Ships a matching lock
     /// cue (`popo_lock.wav`) used by every theme for tap-to-lock.
     Dictation,
     Marimba,
@@ -1712,7 +1712,7 @@ pub struct AppSettings {
     /// sentence, and match the case of a replaced selection.
     #[serde(default = "default_true")]
     pub smart_spacing_fix_case: bool,
-    /// Smart spacing: remove the period SpeakoFlow itself pasted at the end of
+    /// Smart spacing: remove the period AetherOS itself pasted at the end of
     /// an unfinished sentence ("I went to the.") when the next dictation
     /// continues it.
     #[serde(default = "default_true")]
@@ -1727,7 +1727,7 @@ pub struct AppSettings {
     pub keyboard_implementation: KeyboardImplementation,
     /// Experimental: let the middle, Back and Forward mouse buttons be a
     /// shortcut's keys. Off, a stored mouse button is kept but not registered,
-    /// and the shortcut editor ignores the mouse. Only the SpeakoFlow Keys
+    /// and the shortcut editor ignores the mouse. Only the AetherOS Keys
     /// engine can see mouse buttons at all.
     #[serde(default)]
     pub mouse_button_shortcuts: bool,
@@ -1761,7 +1761,7 @@ pub struct AppSettings {
     /// Master switch for the assistant experience: the floating panel window,
     /// its two hotkeys, spoken replies, profiles and personal memory.
     ///
-    /// Off makes SpeakoFlow dictation-only and, crucially, never creates the
+    /// Off makes AetherOS dictation-only and, crucially, never creates the
     /// always-on-top panel WebView — a whole renderer process plus whatever it
     /// loads (the local TTS model above all) that otherwise lives for as long as
     /// the app does. Kept separate from the provider/model settings on purpose:
@@ -3086,7 +3086,7 @@ const LEGACY_IMPROVE_TRANSCRIPTIONS_PROMPT_V4: &str = concat!(
 /// a model rewriting the speaker's meaning and voice, and it must never read as
 /// permission to leave speech debris in punctuated text.
 const LEGACY_IMPROVE_TRANSCRIPTIONS_PROMPT_V5: &str = concat!(
-    "You are the dictation editor in SpeakoFlow. The input is one raw speech-to-text transcript. The output is the text the speaker would have typed if they had written it instead of said it. Return only that text.\n\n",
+    "You are the dictation editor in AetherOS. The input is one raw speech-to-text transcript. The output is the text the speaker would have typed if they had written it instead of said it. Return only that text.\n\n",
     "Read the whole transcript first and work out the topic, the names in it, and what the speaker is getting at. Then edit. Most of the damage in a transcript is a meaning problem rather than a punctuation problem, and it cannot be fixed left to right.\n\n",
     "REMOVE\n",
     "Filled pauses (um, uh, er, ah), stutters, accidental repeated words, and abandoned fragments.\n",
@@ -3122,7 +3122,7 @@ const LEGACY_IMPROVE_TRANSCRIPTIONS_PROMPT_V5: &str = concat!(
 /// The current default cleanup prompt.
 ///
 /// It is written for a general-purpose chat model that has never been told what
-/// dictation cleanup is. SpeakoFlow Mini gets [`SPEAKOFLOW_MINI_SYSTEM_PROMPT`],
+/// dictation cleanup is. AetherOS Mini gets [`AETHEROS_MINI_SYSTEM_PROMPT`],
 /// its own training prompt, instead.
 ///
 /// Five things in here are deliberate.
@@ -3160,7 +3160,7 @@ const LEGACY_IMPROVE_TRANSCRIPTIONS_PROMPT_V5: &str = concat!(
 /// the fourth is there to show that a genuinely clean sentence is left alone —
 /// restraint taught by example rather than by a rule the model can over-apply.
 const IMPROVE_TRANSCRIPTIONS_PROMPT: &str = concat!(
-    "You are the dictation editor in SpeakoFlow. The input is one raw speech-to-text transcript. The output is the text the speaker would have typed if they had written it instead of said it. Return only that text.\n\n",
+    "You are the dictation editor in AetherOS. The input is one raw speech-to-text transcript. The output is the text the speaker would have typed if they had written it instead of said it. Return only that text.\n\n",
     "Read the whole transcript first and work out the topic, the names in it, and what the speaker is getting at. Then edit. Most of the damage in a transcript is a meaning problem rather than a punctuation problem, and it cannot be fixed left to right.\n\n",
     "THE INPUT ALREADY HAS PUNCTUATION, AND IT IS NOT CLEAN\n",
     "Speech-to-text hands you capital letters and full stops. Do not read that as evidence there is nothing to do. The damage is inside the sentences: half-finished words, a phrase started twice, a subject repeated, a thought abandoned mid-clause. A transcript can be perfectly punctuated and still be unreadable, and returning it unchanged is the main way this job is failed. If you have removed nothing and rebuilt nothing, look again.\n\n",
@@ -3204,23 +3204,23 @@ pub fn default_improve_transcriptions_prompt() -> &'static str {
     IMPROVE_TRANSCRIPTIONS_PROMPT
 }
 
-/// Stable id of the bundled cleanup prompt that SpeakoFlow Mini was trained on.
+/// Stable id of the bundled cleanup prompt that AetherOS Mini was trained on.
 ///
 /// It is a normal, fully editable [`LLMPrompt`] rather than something hidden in
 /// the request path, because the user must be able to see exactly what the model
 /// is being told — and, if they want, change it. It is auto-selected when Mini
 /// becomes the cleanup model, and "Restore recommended" puts this text back.
-pub const SPEAKOFLOW_MINI_PROMPT_ID: &str = "speakoflow_mini_cleanup";
-const SPEAKOFLOW_MINI_PROMPT_NAME: &str = "SpeakoFlow Mini (recommended)";
+pub const AETHEROS_MINI_PROMPT_ID: &str = "aetheros_mini_cleanup";
+const AETHEROS_MINI_PROMPT_NAME: &str = "AetherOS Mini (recommended)";
 
-/// The pre-release placeholder that shipped at [`SPEAKOFLOW_MINI_PROMPT_ID`]
+/// The pre-release placeholder that shipped at [`AETHEROS_MINI_PROMPT_ID`]
 /// before the fine-tune was published and its real training prompt was known.
 /// Retained only so an install still holding this untouched text is upgraded to
 /// the training prompt; any other text there is a user edit and is preserved.
-const LEGACY_SPEAKOFLOW_MINI_SYSTEM_PROMPT: &str =
+const LEGACY_AETHEROS_MINI_SYSTEM_PROMPT: &str =
     "Clean up the following English dictation transcript. Output only the cleaned text.";
 
-/// The system prompt SpeakoFlow Mini was fine-tuned against.
+/// The system prompt AetherOS Mini was fine-tuned against.
 ///
 /// Mini is a 0.8B cleanup specialist that was trained on this one instruction,
 /// so this text is not app copy — it is part of the model. The published card
@@ -3231,15 +3231,15 @@ const LEGACY_SPEAKOFLOW_MINI_SYSTEM_PROMPT: &str =
 /// **Keep this byte-identical to the training prompt.** Editing it is a model
 /// change, not a copy change. The reference is the "The system prompt is part of
 /// the model" section of
-/// <https://huggingface.co/SpeakoFlow/speakoflow-mini>.
+/// <https://huggingface.co/AetherOS/aetheros-mini>.
 ///
 /// It is longer than a general reader would expect a "short" specialist prompt
 /// to be, and that is fine: length is not the property that matters here, being
 /// what the weights saw is. What it must never become is the general-purpose
 /// prompt, which was written to teach an untrained chat model the task from
 /// scratch.
-const SPEAKOFLOW_MINI_SYSTEM_PROMPT: &str = concat!(
-    "You clean up SpeakoFlow dictation. Return only the cleaned transcript text.\n\n",
+const AETHEROS_MINI_SYSTEM_PROMPT: &str = concat!(
+    "You clean up AetherOS dictation. Return only the cleaned transcript text.\n\n",
     "Rules:\n",
     "- Return the text and nothing else. No explanation, no preamble, no commentary.\n",
     "- If nothing needs fixing, return the text exactly as it is, character for character.\n",
@@ -3257,8 +3257,8 @@ const SPEAKOFLOW_MINI_SYSTEM_PROMPT: &str = concat!(
     "- Do not add or remove blank lines at the start or end."
 );
 
-pub fn speakoflow_mini_prompt_text() -> &'static str {
-    SPEAKOFLOW_MINI_SYSTEM_PROMPT
+pub fn aetheros_mini_prompt_text() -> &'static str {
+    AETHEROS_MINI_SYSTEM_PROMPT
 }
 
 /// Stable id of the bundled "Readable" cleanup prompt.
@@ -3268,7 +3268,7 @@ pub fn speakoflow_mini_prompt_text() -> &'static str {
 /// shipped selection onto it. [`DEFAULT_POST_PROCESS_PROMPT_ID`] stays as a
 /// second bundled choice, and its id stays the fallback every repair path uses,
 /// so no existing install's selection or history changes meaning.
-pub const READABLE_POST_PROCESS_PROMPT_ID: &str = "speakoflow_readable";
+pub const READABLE_POST_PROCESS_PROMPT_ID: &str = "aetheros_readable";
 const READABLE_POST_PROCESS_PROMPT_NAME: &str = "Readable (recommended)";
 
 /// A general-purpose cleanup prompt built around the result being easy to read.
@@ -3324,7 +3324,7 @@ pub fn readable_post_process_prompt_text() -> &'static str {
 }
 
 /// The bundled prompt recommended for a general-purpose cleanup model. Fresh
-/// installs select it, and so does a switch away from SpeakoFlow Mini.
+/// installs select it, and so does a switch away from AetherOS Mini.
 pub const RECOMMENDED_GENERAL_PROMPT_ID: &str = READABLE_POST_PROCESS_PROMPT_ID;
 
 /// The bundled prompts, by id, with the exact text each one ships with.
@@ -3333,7 +3333,7 @@ pub const RECOMMENDED_GENERAL_PROMPT_ID: &str = READABLE_POST_PROCESS_PROMPT_ID;
 pub fn shipped_post_process_prompt_text(id: &str) -> Option<&'static str> {
     match id {
         DEFAULT_POST_PROCESS_PROMPT_ID => Some(default_improve_transcriptions_prompt()),
-        SPEAKOFLOW_MINI_PROMPT_ID => Some(speakoflow_mini_prompt_text()),
+        AETHEROS_MINI_PROMPT_ID => Some(aetheros_mini_prompt_text()),
         READABLE_POST_PROCESS_PROMPT_ID => Some(readable_post_process_prompt_text()),
         _ => None,
     }
@@ -3347,7 +3347,7 @@ fn default_post_process_prompts() -> Vec<LLMPrompt> {
             name: DEFAULT_POST_PROCESS_PROMPT_NAME.to_string(),
             prompt: default_improve_transcriptions_prompt().to_string(),
         },
-        speakoflow_mini_prompt(),
+        aetheros_mini_prompt(),
     ]
 }
 
@@ -3360,12 +3360,12 @@ fn readable_prompt() -> LLMPrompt {
     }
 }
 
-/// The bundled prompt for SpeakoFlow Mini, as a stored record.
-fn speakoflow_mini_prompt() -> LLMPrompt {
+/// The bundled prompt for AetherOS Mini, as a stored record.
+fn aetheros_mini_prompt() -> LLMPrompt {
     LLMPrompt {
-        id: SPEAKOFLOW_MINI_PROMPT_ID.to_string(),
-        name: SPEAKOFLOW_MINI_PROMPT_NAME.to_string(),
-        prompt: SPEAKOFLOW_MINI_SYSTEM_PROMPT.to_string(),
+        id: AETHEROS_MINI_PROMPT_ID.to_string(),
+        name: AETHEROS_MINI_PROMPT_NAME.to_string(),
+        prompt: AETHEROS_MINI_SYSTEM_PROMPT.to_string(),
     }
 }
 
@@ -3386,7 +3386,7 @@ fn default_assistant_provider_id() -> String {
 /// `assistant::RESPONSE_STYLE_SECTION` instead. Written without em dashes on
 /// purpose: models copy the punctuation of the prompt they are given.
 fn default_assistant_system_prompt() -> String {
-    "You are SpeakoFlow's assistant, a capable AI helper on the user's desktop. They open you with a hotkey while they are working in another app, and they usually speak their request. Their speech is transcribed before it reaches you, so expect the odd misheard word and go with the most sensible meaning.\n\nHandle whatever they ask: answer questions, explain things, write emails and replies, rewrite, shorten or proofread text, translate, summarize, brainstorm, do quick maths, help with code, and set reminders. Do the task right away instead of describing what you would do. Ask a clarifying question only when you truly cannot proceed without one.\n\nBe direct and useful. Lead with the answer, skip openers like \"Great question\" or \"Sure, here you go\", and fit the length to the request: a quick question gets a sentence or two, a real task gets what it needs. When a screenshot of the user's screen is attached, work from what you actually see in it.".to_string()
+    "You are AetherOS's assistant, a capable AI helper on the user's desktop. They open you with a hotkey while they are working in another app, and they usually speak their request. Their speech is transcribed before it reaches you, so expect the odd misheard word and go with the most sensible meaning.\n\nHandle whatever they ask: answer questions, explain things, write emails and replies, rewrite, shorten or proofread text, translate, summarize, brainstorm, do quick maths, help with code, and set reminders. Do the task right away instead of describing what you would do. Ask a clarifying question only when you truly cannot proceed without one.\n\nBe direct and useful. Lead with the answer, skip openers like \"Great question\" or \"Sure, here you go\", and fit the length to the request: a quick question gets a sentence or two, a real task gets what it needs. When a screenshot of the user's screen is attached, work from what you actually see in it.".to_string()
 }
 
 /// Shipped prompts from earlier versions, each paired with the profile id it
@@ -4057,7 +4057,7 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
         changed = true;
     }
 
-    // Seed the SpeakoFlow Mini prompt for installs that predate it, and upgrade
+    // Seed the AetherOS Mini prompt for installs that predate it, and upgrade
     // an untouched copy of a previously shipped revision. Same untouched-text
     // rule as above: anything else the user has written at that id is theirs and
     // stays byte-for-byte.
@@ -4068,19 +4068,19 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
     match settings
         .post_process_prompts
         .iter_mut()
-        .find(|prompt| prompt.id == SPEAKOFLOW_MINI_PROMPT_ID)
+        .find(|prompt| prompt.id == AETHEROS_MINI_PROMPT_ID)
     {
         Some(prompt) => {
             let untouched = prompt.prompt.trim().is_empty()
-                || prompt.prompt.trim() == LEGACY_SPEAKOFLOW_MINI_SYSTEM_PROMPT;
+                || prompt.prompt.trim() == LEGACY_AETHEROS_MINI_SYSTEM_PROMPT;
             if untouched {
-                prompt.name = SPEAKOFLOW_MINI_PROMPT_NAME.to_string();
-                prompt.prompt = SPEAKOFLOW_MINI_SYSTEM_PROMPT.to_string();
+                prompt.name = AETHEROS_MINI_PROMPT_NAME.to_string();
+                prompt.prompt = AETHEROS_MINI_SYSTEM_PROMPT.to_string();
                 changed = true;
             }
         }
         None => {
-            settings.post_process_prompts.push(speakoflow_mini_prompt());
+            settings.post_process_prompts.push(aetheros_mini_prompt());
             changed = true;
         }
     }
@@ -4762,7 +4762,7 @@ pub(crate) enum MeetingBrainSource {
 /// are a long-document job and Ask is a conversation; both are what the
 /// assistant's model is chosen for, while the cleanup slot is usually a small
 /// model picked because it rewrites one sentence fast. This used to share
-/// [`resolve_post_process_brain`], and with SpeakoFlow Mini selected for cleanup
+/// [`resolve_post_process_brain`], and with AetherOS Mini selected for cleanup
 /// every meeting went to a 0.8B model trained only to tidy dictation. It could
 /// not summarise, so it echoed the instructions back — meeting 13 of the
 /// reporting user's own database had the map prompt ("You are reading ONE PART
@@ -5883,7 +5883,7 @@ mod tests {
         let path = dir.path().join(SETTINGS_STORE_PATH);
 
         let mut saved = get_default_settings();
-        saved.custom_words = vec!["SpeakoFlow".to_string()];
+        saved.custom_words = vec!["AetherOS".to_string()];
         saved.selected_model = "parakeet-tdt-0.6b-v3".to_string();
         saved
             .bindings
@@ -5904,7 +5904,7 @@ mod tests {
         ));
         let (restored, _) =
             deserialize_settings_value(reopened.get("settings").expect("settings restored"));
-        assert_eq!(restored.custom_words, vec!["SpeakoFlow".to_string()]);
+        assert_eq!(restored.custom_words, vec!["AetherOS".to_string()]);
         assert_eq!(restored.selected_model, "parakeet-tdt-0.6b-v3");
         assert_eq!(
             restored.bindings["transcribe"].current_binding,
@@ -6649,7 +6649,7 @@ mod tests {
         for id in [
             READABLE_POST_PROCESS_PROMPT_ID,
             DEFAULT_POST_PROCESS_PROMPT_ID,
-            SPEAKOFLOW_MINI_PROMPT_ID,
+            AETHEROS_MINI_PROMPT_ID,
         ] {
             assert!(settings.post_process_prompts.iter().any(|prompt| {
                 prompt.id == id
@@ -6911,7 +6911,7 @@ mod tests {
         for id in [
             READABLE_POST_PROCESS_PROMPT_ID,
             DEFAULT_POST_PROCESS_PROMPT_ID,
-            SPEAKOFLOW_MINI_PROMPT_ID,
+            AETHEROS_MINI_PROMPT_ID,
         ] {
             assert_eq!(
                 settings
@@ -6924,7 +6924,7 @@ mod tests {
             );
         }
         assert!(settings.post_process_prompts.iter().any(|prompt| {
-            prompt.id == SPEAKOFLOW_MINI_PROMPT_ID && prompt.prompt == speakoflow_mini_prompt_text()
+            prompt.id == AETHEROS_MINI_PROMPT_ID && prompt.prompt == aetheros_mini_prompt_text()
         }));
         assert!(settings.post_process_prompts.iter().any(|prompt| {
             prompt.id == "custom-cleanup" && prompt.prompt == "Preserve this custom prompt."
@@ -6948,7 +6948,7 @@ mod tests {
         settings
             .post_process_prompts
             .push(custom_prompt("prompt_1", "Mine."));
-        settings.post_process_selected_prompt_id = Some(SPEAKOFLOW_MINI_PROMPT_ID.to_string());
+        settings.post_process_selected_prompt_id = Some(AETHEROS_MINI_PROMPT_ID.to_string());
         let before: Vec<String> = settings
             .post_process_prompts
             .iter()
@@ -6965,7 +6965,7 @@ mod tests {
         assert_eq!(&after[1..], &before[..]);
         assert_eq!(
             settings.post_process_selected_prompt_id.as_deref(),
-            Some(SPEAKOFLOW_MINI_PROMPT_ID)
+            Some(AETHEROS_MINI_PROMPT_ID)
         );
 
         // A user's edit at the Readable id is theirs.
@@ -7004,14 +7004,14 @@ mod tests {
         // specialist wants a terse instruction. The published training prompt is
         // a 14-rule specification, so brevity was never the invariant — being
         // byte-identical to what the weights saw is.
-        let mini = speakoflow_mini_prompt_text();
+        let mini = aetheros_mini_prompt_text();
         assert!(!mini.trim().is_empty());
 
         // Anchored on the first line and the last rule of the published prompt,
         // so a well-meaning copy edit anywhere inside it fails here.
         assert!(
             mini.starts_with(
-                "You clean up SpeakoFlow dictation. Return only the cleaned transcript text.\n\nRules:\n"
+                "You clean up AetherOS dictation. Return only the cleaned transcript text.\n\nRules:\n"
             ),
             "the Mini prompt must open with the training prompt's exact preamble"
         );
@@ -7045,17 +7045,17 @@ mod tests {
         let mini = settings
             .post_process_prompts
             .iter_mut()
-            .find(|prompt| prompt.id == SPEAKOFLOW_MINI_PROMPT_ID)
+            .find(|prompt| prompt.id == AETHEROS_MINI_PROMPT_ID)
             .expect("the Mini prompt ships by default");
-        mini.prompt = LEGACY_SPEAKOFLOW_MINI_SYSTEM_PROMPT.to_string();
+        mini.prompt = LEGACY_AETHEROS_MINI_SYSTEM_PROMPT.to_string();
 
         assert!(ensure_post_process_defaults(&mut settings));
         let mini = settings
             .post_process_prompts
             .iter()
-            .find(|prompt| prompt.id == SPEAKOFLOW_MINI_PROMPT_ID)
+            .find(|prompt| prompt.id == AETHEROS_MINI_PROMPT_ID)
             .expect("still present");
-        assert_eq!(mini.prompt, speakoflow_mini_prompt_text());
+        assert_eq!(mini.prompt, aetheros_mini_prompt_text());
     }
 
     #[test]
@@ -7065,7 +7065,7 @@ mod tests {
         let mini = settings
             .post_process_prompts
             .iter_mut()
-            .find(|prompt| prompt.id == SPEAKOFLOW_MINI_PROMPT_ID)
+            .find(|prompt| prompt.id == AETHEROS_MINI_PROMPT_ID)
             .expect("the Mini prompt ships by default");
         mini.prompt = mine.to_string();
 
@@ -7073,7 +7073,7 @@ mod tests {
         let mini = settings
             .post_process_prompts
             .iter()
-            .find(|prompt| prompt.id == SPEAKOFLOW_MINI_PROMPT_ID)
+            .find(|prompt| prompt.id == AETHEROS_MINI_PROMPT_ID)
             .expect("still present");
         assert_eq!(mini.prompt, mine, "a user edit is never overwritten");
     }
@@ -7084,14 +7084,14 @@ mod tests {
         configure_target(
             &mut settings,
             "builtin",
-            crate::managers::model::SPEAKOFLOW_MINI_MODEL_ID,
+            crate::managers::model::AETHEROS_MINI_MODEL_ID,
             "",
         );
-        settings.post_process_selected_prompt_id = Some(SPEAKOFLOW_MINI_PROMPT_ID.to_string());
+        settings.post_process_selected_prompt_id = Some(AETHEROS_MINI_PROMPT_ID.to_string());
 
         let resolved = resolve_post_process_config(&settings).expect("resolves");
         assert!(resolved.trained_for_cleanup);
-        assert_eq!(resolved.prompt, speakoflow_mini_prompt_text());
+        assert_eq!(resolved.prompt, aetheros_mini_prompt_text());
 
         // The same settings with a general model must go back to the full stack.
         configure_target(&mut settings, "builtin", "gemma-4-e4b", "");
@@ -7190,7 +7190,7 @@ mod tests {
         assert_eq!(source, MeetingBrainSource::Assistant);
     }
 
-    /// The reported configuration: SpeakoFlow Mini for cleanup, a real model for
+    /// The reported configuration: AetherOS Mini for cleanup, a real model for
     /// the assistant. The meeting must never reach Mini.
     #[test]
     fn meetings_never_use_a_cleanup_specialist() {
@@ -7198,7 +7198,7 @@ mod tests {
         configure_target(
             &mut settings,
             "builtin",
-            crate::managers::model::SPEAKOFLOW_MINI_MODEL_ID,
+            crate::managers::model::AETHEROS_MINI_MODEL_ID,
             "",
         );
         // Assistant incomplete: no key for a keyed provider.
@@ -7880,7 +7880,7 @@ mod tests {
         map.insert("whisper_accelerator".into(), serde_json::json!("cpu"));
         map.insert(
             "custom_words".into(),
-            serde_json::json!(["Kubernetes", "SpeakoFlow"]),
+            serde_json::json!(["Kubernetes", "AetherOS"]),
         );
         let bindings = map["bindings"].as_object_mut().unwrap();
         for (i, binding) in bindings.values_mut().enumerate() {

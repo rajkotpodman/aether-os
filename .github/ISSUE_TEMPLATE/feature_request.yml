@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest a new feature, provider, or workflow improvement for SpeakoFlow
+description: Suggest a new feature, provider, or workflow improvement for AetherOS
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
@@ -11,7 +11,7 @@ body:
     id: summary
     attributes:
       label: Feature Summary
-      description: What would you like SpeakoFlow to do?
+      description: What would you like AetherOS to do?
     validations:
       required: true
   - type: textarea

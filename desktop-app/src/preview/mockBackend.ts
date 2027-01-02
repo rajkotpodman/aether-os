@@ -66,7 +66,7 @@ if (readme && typeof caches !== "undefined") {
 const previewOs = params.get("os") === "linux" ? "linux" : "windows";
 
 // Flag used by `src/lib/runtime.ts` to distinguish browser preview from real Tauri 2.
-(window as unknown as Record<string, unknown>).__SPEAKOFLOW_PREVIEW__ = true;
+(window as unknown as Record<string, unknown>).__AETHEROS_PREVIEW__ = true;
 
 (window as unknown as Record<string, unknown>).__TAURI_OS_PLUGIN_INTERNALS__ =
   previewOs === "linux"
@@ -451,8 +451,8 @@ const models: Json[] = [
         }),
       ]),
   model({
-    id: "speakoflow-mini",
-    name: "SpeakoFlow Mini",
+    id: "aetheros-mini",
+    name: "AetherOS Mini",
     description:
       "Our own cleanup model. Fixes filler, grammar, and spoken edits.",
     engine_type: "LlamaCpp",
@@ -764,7 +764,7 @@ const settings: Json = {
   push_to_talk: true,
   assistant_push_to_talk: true,
   dictation_silence_stop_secs: 0,
-  // Each platform's default engine; modifier-only keys need SpeakoFlow Keys.
+  // Each platform's default engine; modifier-only keys need AetherOS Keys.
   keyboard_implementation: previewOs === "linux" ? "tauri" : "handy_keys",
   audio_feedback: false,
   audio_ducking: params.get("ducking") ?? "off",
@@ -797,7 +797,7 @@ const settings: Json = {
     : "parakeet-unified-en-0.6b",
   custom_words: fresh
     ? []
-    : ["Jignesh Kariya", "SpeakoFlow", "firecrawl", "Gintama", "Tauri"],
+    : ["Jignesh Kariya", "AetherOS", "firecrawl", "Gintama", "Tauri"],
   post_process_enabled: true,
   post_process_on_dictation: params.get("cleanupShortcut") === "dictation",
   post_process_skip_short: true,
@@ -830,12 +830,12 @@ const settings: Json = {
   post_process_models: {
     groq: "openai/gpt-oss-120b",
     bedrock_mantle: "google.gemma-4-26b-a4b",
-    builtin: "speakoflow-mini",
+    builtin: "aetheros-mini",
     openrouter: "google/gemma-3-27b-it",
   },
   post_process_prompts: [
     {
-      id: "speakoflow_readable",
+      id: "aetheros_readable",
       name: "Readable (recommended)",
       prompt: "Turn the transcript into readable text.",
     },
@@ -845,8 +845,8 @@ const settings: Json = {
       prompt: "Clean up the transcript.",
     },
     {
-      id: "speakoflow_mini_cleanup",
-      name: "SpeakoFlow Mini",
+      id: "aetheros_mini_cleanup",
+      name: "AetherOS Mini",
       prompt: "Clean.",
     },
   ],
@@ -1686,7 +1686,7 @@ const handlers: Record<string, (args: Json) => unknown> = {
   save_insights_card: () => null,
   // Where the share dialog saves a card for LinkedIn.
   save_insights_card_to_downloads: () =>
-    "C:\\Users\\you\\Downloads\\SpeakoFlow insights.png",
+    "C:\\Users\\you\\Downloads\\AetherOS insights.png",
   copy_insights_card: () => null,
   share_insights_card: () => null,
   list_meetings: () => ({ meetings, has_more: false }),
@@ -2010,9 +2010,9 @@ const handlers: Record<string, (args: Json) => unknown> = {
   is_recording: () => false,
   is_portable: () => false,
   is_laptop: () => false,
-  get_app_dir_path: () => "C:\\Users\\preview\\AppData\\Roaming\\SpeakoFlow",
+  get_app_dir_path: () => "C:\\Users\\preview\\AppData\\Roaming\\AetherOS",
   get_log_dir_path: () =>
-    "C:\\Users\\preview\\AppData\\Local\\SpeakoFlow\\logs",
+    "C:\\Users\\preview\\AppData\\Local\\AetherOS\\logs",
   check_custom_sounds: () => ({ start: false, stop: false }),
   assistant_list_tts_voices: () =>
     settings.assistant_tts_engine === "elevenlabs"
@@ -2132,16 +2132,16 @@ const handlers: Record<string, (args: Json) => unknown> = {
   set_cleanup_local_model: ({ modelId }) => {
     const generalPrompts = [
       "default_improve_transcriptions",
-      "speakoflow_readable",
+      "aetheros_readable",
     ];
     const selected = settings.post_process_selected_prompt_id as string;
-    if (modelId === "speakoflow-mini" && generalPrompts.includes(selected)) {
-      settings.post_process_selected_prompt_id = "speakoflow_mini_cleanup";
+    if (modelId === "aetheros-mini" && generalPrompts.includes(selected)) {
+      settings.post_process_selected_prompt_id = "aetheros_mini_cleanup";
     } else if (
-      modelId !== "speakoflow-mini" &&
-      selected === "speakoflow_mini_cleanup"
+      modelId !== "aetheros-mini" &&
+      selected === "aetheros_mini_cleanup"
     ) {
-      settings.post_process_selected_prompt_id = "speakoflow_readable";
+      settings.post_process_selected_prompt_id = "aetheros_readable";
     }
     settings.post_process_provider_id = "builtin";
     (settings.post_process_models as Json).builtin = modelId;

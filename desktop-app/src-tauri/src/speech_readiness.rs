@@ -42,7 +42,7 @@ pub enum SpeechReadiness {
     Downloading { model_id: String },
     /// No speech model on disk and none coming.
     Missing,
-    /// The selected model used an engine SpeakoFlow no longer includes, and
+    /// The selected model used an engine AetherOS no longer includes, and
     /// nothing that could replace it is downloading. Carries the name the
     /// pill shows and the catalog id of its new version, when there is one.
     NeedsUpdate {
@@ -361,7 +361,7 @@ mod tests {
         let models = [
             model("parakeet", false, false),
             llm("gemma-4-e2b", false, true),
-            llm("speakoflow-mini", true, false),
+            llm("aetheros-mini", true, false),
         ];
         assert_eq!(
             resolve(false, "parakeet", &models),
@@ -369,7 +369,7 @@ mod tests {
         );
         // …even when its id is (wrongly) the selection.
         assert_eq!(
-            resolve(false, "speakoflow-mini", &models),
+            resolve(false, "aetheros-mini", &models),
             SpeechReadiness::Missing
         );
     }

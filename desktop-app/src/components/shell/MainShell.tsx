@@ -87,12 +87,12 @@ const GlobalWakeWordListener: React.FC = () => {
     const onLivePrefs = () => {
       setArmNonce((n) => n + 1);
     };
-    window.addEventListener("speakoflow:wake-prefs-updated", onPrefs);
-    window.addEventListener("speakoflow:recording-state", onBusy);
+    window.addEventListener("aetheros:wake-prefs-updated", onPrefs);
+    window.addEventListener("aetheros:recording-state", onBusy);
     window.addEventListener("aether:live-talk-prefs", onLivePrefs);
     return () => {
-      window.removeEventListener("speakoflow:wake-prefs-updated", onPrefs);
-      window.removeEventListener("speakoflow:recording-state", onBusy);
+      window.removeEventListener("aetheros:wake-prefs-updated", onPrefs);
+      window.removeEventListener("aetheros:recording-state", onBusy);
       window.removeEventListener("aether:live-talk-prefs", onLivePrefs);
     };
   }, []);
@@ -226,7 +226,7 @@ const GlobalWakeWordListener: React.FC = () => {
         navigateRef.current("command");
         window.setTimeout(() => {
           window.dispatchEvent(
-            new CustomEvent("speakoflow:start-live-talk", {
+            new CustomEvent("aetheros:start-live-talk", {
               detail: {
                 command: remainderCommand,
                 matchedAlias,
@@ -262,7 +262,7 @@ const GlobalWakeWordListener: React.FC = () => {
         emitWakeStatus("paused", { level: 0 });
       }
     };
-    window.addEventListener("speakoflow:recording-state", onStopForBusy);
+    window.addEventListener("aetheros:recording-state", onStopForBusy);
 
     const startGroqVadWakeDetector = async () => {
       if (!active) return;
@@ -632,7 +632,7 @@ const GlobalWakeWordListener: React.FC = () => {
     return () => {
       cleanupAll();
       releaseMicLock("wake_word");
-      window.removeEventListener("speakoflow:recording-state", onStopForBusy);
+      window.removeEventListener("aetheros:recording-state", onStopForBusy);
       window.removeEventListener("aether:arm-wake-word", onArm);
       window.removeEventListener("aether:test-wake-transcript", onTestTranscript);
       window.removeEventListener("pointerdown", onGesture);

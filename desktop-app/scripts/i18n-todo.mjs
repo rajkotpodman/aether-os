@@ -36,7 +36,7 @@ const KEEP_AS_IS = new Set([
   "Exa",
   "SerpAPI",
   "TinyFish",
-  "SpeakoFlow",
+  "AetherOS",
   "Whisper",
   "Parakeet",
   "GitHub",

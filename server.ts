@@ -1088,7 +1088,7 @@ app.post(
       return;
     }
     try {
-      const child = spawn("scrcpy", ["--window-title", "SpeakoFlow Phone Mirror"], {
+      const child = spawn("scrcpy", ["--window-title", "AetherOS Phone Mirror"], {
         cwd: __dirname,
         stdio: "ignore",
         detached: false,

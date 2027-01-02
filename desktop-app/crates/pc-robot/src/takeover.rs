@@ -393,7 +393,7 @@ fn sync_windows_amber_overlay(show: bool) {
     }
 
     unsafe {
-        if let Ok(existing) = FindWindowW(w!("SpeakoFlowAmberHalo"), None) {
+        if let Ok(existing) = FindWindowW(w!("AetherOSAmberHalo"), None) {
             if !existing.0.is_null() {
                 let _ = ShowWindow(existing, if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
                 return;
@@ -406,7 +406,7 @@ fn sync_windows_amber_overlay(show: bool) {
         let wc = WNDCLASSW {
             lpfnWndProc: Some(wnd_proc),
             hInstance: hinst.into(),
-            lpszClassName: w!("SpeakoFlowAmberHalo"),
+            lpszClassName: w!("AetherOSAmberHalo"),
             ..Default::default()
         };
         let _ = RegisterClassW(&wc);
@@ -416,8 +416,8 @@ fn sync_windows_amber_overlay(show: bool) {
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         if let Ok(hwnd) = CreateWindowExW(
             ex_style,
-            w!("SpeakoFlowAmberHalo"),
-            w!("SpeakoFlowAmberHalo"),
+            w!("AetherOSAmberHalo"),
+            w!("AetherOSAmberHalo"),
             WS_POPUP,
             0,
             0,

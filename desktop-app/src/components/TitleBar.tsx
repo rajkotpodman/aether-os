@@ -81,7 +81,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   }, [appWindow, isMac]);
 
   const handleMinimize = async () => {
-    window.dispatchEvent(new CustomEvent("speakoflow:start-live-talk"));
+    window.dispatchEvent(new CustomEvent("aetheros:start-live-talk"));
     if (!realTauri || !appWindow) {
       if (onPreviewMinimize) {
         onPreviewMinimize();

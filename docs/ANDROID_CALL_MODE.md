@@ -1,11 +1,6 @@
 # Android Bridge & Phone Connect Guide
 
-SpeakoFlow (`v0.3.0`) includes a built-in **Phone Connect** dashboard in the sidebar (`Screenshot (93).png` & `Screenshot (94).png`) wired directly to `server.ts` and `android-bridge/` so you can manage your PC WebSocket bridge, Bluetooth/USB/ADB devices, `scrcpy` screen mirroring, and AI Call Auto-Answer without running scripts manually.
-
-<p align="center">
-  <img src="../screenshot/Screenshot%20(93).png" alt="Phone Connect Bridge and Device Detection" width="48%" />
-  <img src="../screenshot/Screenshot%20(94).png" alt="AI Call Auto-Answer and Transcripts" width="48%" />
-</p>
+AetherOS (`v1.0.0`) includes a built-in **Phone Connect** dashboard in the sidebar wired directly to `server.ts` and `android-bridge/` so you can manage your PC WebSocket bridge, Bluetooth/USB/ADB devices, `scrcpy` screen mirroring, and AI Call Auto-Answer without running scripts manually.
 
 ---
 

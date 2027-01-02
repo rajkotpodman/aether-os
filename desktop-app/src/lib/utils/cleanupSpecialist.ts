@@ -14,5 +14,5 @@
 export const isCleanupSpecialistModel = (model: string | null | undefined) => {
   if (!model) return false;
   const normalized = model.toLowerCase().replace(/[^a-z0-9]/g, "-");
-  return normalized.includes("speakoflow-mini");
+  return normalized.includes("aetheros-mini");
 };

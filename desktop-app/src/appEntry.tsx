@@ -56,7 +56,7 @@ class RootErrorBoundary extends React.Component<
     if (this.state.error) {
       return (
         <div style={{ padding: 24, fontFamily: "system-ui, sans-serif", color: "#111", background: "#fff", height: "100vh" }}>
-          <h2 style={{ margin: "0 0 8px" }}>SpeakoFlow failed to render</h2>
+          <h2 style={{ margin: "0 0 8px" }}>AetherOS failed to render</h2>
           <pre style={{ whiteSpace: "pre-wrap", fontSize: 13, color: "#b91c1c" }}>
             {this.state.error.stack || this.state.error.message}
           </pre>

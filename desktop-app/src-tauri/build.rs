@@ -12,9 +12,9 @@ fn main() {
 
     // Linux ships transcribe-cpp as a shared libtranscribe + loadable ggml
     // backend modules (the `dynamic-backends` posture in Cargo.toml). Bake an
-    // $ORIGIN-relative rpath into the `speakoflow` binary so it finds
-    // libtranscribe next to it in the package — AppImage `usr/bin/speakoflow`
-    // -> `usr/lib`, and deb/rpm `/usr/bin/speakoflow` -> `/usr/lib`.
+    // $ORIGIN-relative rpath into the `aetheros` binary so it finds
+    // libtranscribe next to it in the package — AppImage `usr/bin/aetheros`
+    // -> `usr/lib`, and deb/rpm `/usr/bin/aetheros` -> `/usr/lib`.
     // transcribe's init_backends_default() then loads the ggml modules
     // co-located there. (Windows resolves DLLs from the exe directory, so it
     // needs no rpath; macOS links transcribe-cpp statically — Apple Silicon via
@@ -36,7 +36,7 @@ fn main() {
         }
     }
 
-    // Windows needs no Vulkan link step: nothing in `speakoflow.exe` imports
+    // Windows needs no Vulkan link step: nothing in `aetheros.exe` imports
     // `vulkan-1.dll`. transcribe.cpp's Vulkan backend is a loadable module
     // (`ggml-vulkan.dll`, dynamic-backends) that imports it on its own and is
     // only loaded by `init_backends_default()`, so a PC without the Vulkan
@@ -53,7 +53,7 @@ fn main() {
     // .github/workflows/build.yml).
     //
     // For a *distributable* .dmg that dylib has to travel inside the bundle, in
-    // `SpeakoFlow.app/Contents/Frameworks` (tauri-bundler puts `bundle.macOS.
+    // `AetherOS.app/Contents/Frameworks` (tauri-bundler puts `bundle.macOS.
     // frameworks` entries there). tauri-bundler explicitly does NOT touch load
     // paths — embedding the rpath is the caller's job — so bake it in here.
     //
@@ -77,13 +77,13 @@ fn main() {
     // Must run after transcribe staging because that helper recreates
     // transcribe-libs/. Ships the app-local VC++ runtime on Windows.
     //
-    // NOTE (SpeakoFlow divergence from upstream Handy): ONNX Runtime stays
+    // NOTE (AetherOS divergence from upstream Handy): ONNX Runtime stays
     // statically embedded through `ort`'s default `download-binaries` (it is
     // only used by Silero VAD and meeting diarization now that transcribe-rs is
     // gone), rather than Handy's dynamically linked baseline ORT. So there is
     // NO `stage_onnxruntime_dll()` here: no onnxruntime.dll is staged or
     // bundled. pyke's prebuilt Windows ORT is always compiled with the DirectML
-    // execution provider (see ort-sys's static_link), so `speakoflow.exe` still
+    // execution provider (see ort-sys's static_link), so `aetheros.exe` still
     // imports `DirectML.dll` and ort-sys's `copy-dylibs` still drops a copy in
     // the target dir, even though no session registers that provider any more.
     // Windows 10 1903+ ships `DirectML.dll` in System32, and nothing here
@@ -109,7 +109,7 @@ fn main() {
 /// `MODULE_DIR` (dlopen'd ggml modules) may be the same dir — the `BTreeSet`
 /// below dedups them.
 ///
-/// Where the staged dir lands: Windows bundles it beside `speakoflow.exe` (DLLs
+/// Where the staged dir lands: Windows bundles it beside `aetheros.exe` (DLLs
 /// resolve from the exe dir, via tauri.windows.conf.json); Linux maps it into
 /// `/usr/lib`, on the binary's `$ORIGIN/../lib` rpath (see the CI AppImage /
 /// deb staging).
@@ -182,21 +182,21 @@ fn stage_transcribe_runtime_libs() {
 
 /// Stage the MSVC runtime DLLs into `transcribe-libs/` for app-local deployment.
 ///
-/// SpeakoFlow's native stack (transcribe-cpp's ggml DLLs, and the ONNX Runtime
+/// AetherOS's native stack (transcribe-cpp's ggml DLLs, and the ONNX Runtime
 /// `ort` embeds) links the VC++ runtime dynamically (/MD). Shipping the
-/// DLLs beside `speakoflow.exe` covers machines with no redistributable
+/// DLLs beside `aetheros.exe` covers machines with no redistributable
 /// installed and machines whose system redist is older than the CI toolset.
 ///
-/// Driven by `SPEAKOFLOW_VC_REDIST_DIRS`, set by CI to the redist dirs from the
+/// Driven by `AETHEROS_VC_REDIST_DIRS`, set by CI to the redist dirs from the
 /// same Visual Studio install that compiled the native code. Copies only the
 /// runtime DLL families we import and no-ops when the env var is unset (so a
 /// plain local `cargo build` stages only the transcribe-cpp DLLs and skips this).
 fn stage_vc_runtime_dlls() {
     use std::path::PathBuf;
 
-    println!("cargo:rerun-if-env-changed=SPEAKOFLOW_VC_REDIST_DIRS");
+    println!("cargo:rerun-if-env-changed=AETHEROS_VC_REDIST_DIRS");
 
-    let Some(redist_dirs) = std::env::var_os("SPEAKOFLOW_VC_REDIST_DIRS") else {
+    let Some(redist_dirs) = std::env::var_os("AETHEROS_VC_REDIST_DIRS") else {
         return;
     };
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
@@ -209,7 +209,7 @@ fn stage_vc_runtime_dlls() {
     let mut copied: Vec<String> = Vec::new();
     for dir in std::env::split_paths(&redist_dirs) {
         for entry in std::fs::read_dir(&dir)
-            .unwrap_or_else(|e| panic!("SPEAKOFLOW_VC_REDIST_DIRS: read {}: {e}", dir.display()))
+            .unwrap_or_else(|e| panic!("AETHEROS_VC_REDIST_DIRS: read {}: {e}", dir.display()))
             .flatten()
         {
             let src = entry.path();
@@ -239,8 +239,8 @@ fn stage_vc_runtime_dlls() {
     for required in ["msvcp140.dll", "vcruntime140.dll"] {
         if !copied.iter().any(|n| n == required) {
             panic!(
-                "SPEAKOFLOW_VC_REDIST_DIRS is set but {required} was not found in it; \
-                 the app-local VC++ runtime would be incomplete and SpeakoFlow would \
+                "AETHEROS_VC_REDIST_DIRS is set but {required} was not found in it; \
+                 the app-local VC++ runtime would be incomplete and AetherOS would \
                  crash on machines without a current redist"
             );
         }

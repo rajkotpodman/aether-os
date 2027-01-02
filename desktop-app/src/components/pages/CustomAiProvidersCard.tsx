@@ -324,7 +324,7 @@ export const StageAiProviderPanel: React.FC<{
 
   useEffect(() => {
     try {
-      const cached = window.localStorage.getItem("speakoflow.customAiProviders.v1");
+      const cached = window.localStorage.getItem("aetheros.customAiProviders.v1");
       if (cached) {
         const parsed = JSON.parse(cached) as Partial<Record<StageKey, Partial<StageState>>>;
         setStages((prev) => ({
@@ -459,7 +459,7 @@ export const StageAiProviderPanel: React.FC<{
     }
     try {
       window.localStorage.setItem(
-        "speakoflow.customAiProviders.v1",
+        "aetheros.customAiProviders.v1",
         JSON.stringify(localSnapshot),
       );
     } catch {

@@ -76,11 +76,11 @@ secrets.json
 settings_store.json
 
 # Internal marketing/testing website — kept out of the app repo
-speakoflow-website/
+aetheros-website/
 
 # Internal generated docs/reference HTML (local-only, regenerable)
-speakoflow-docs.html
-speakoflow-feature-reference.html
+aetheros-docs.html
+aetheros-feature-reference.html
 
 # Internal launch & competitive-strategy playbook — kept out of the public repo
 # (self-declared internal; contains launch tactics + competitor analysis).

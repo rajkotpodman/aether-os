@@ -2250,7 +2250,7 @@ mod tests {
                 post_process_requested
             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
-                format!("speakoflow-{}.wav", timestamp),
+                format!("aetheros-{}.wav", timestamp),
                 timestamp,
                 false,
                 format!("Recording {}", timestamp),
@@ -2367,9 +2367,9 @@ mod tests {
 
         assert_eq!(
             selected_files,
-            vec!["speakoflow-200.wav", "speakoflow-100.wav"]
+            vec!["aetheros-200.wav", "aetheros-100.wav"]
         );
-        assert!(!selected_files.contains(&"speakoflow-50.wav"));
+        assert!(!selected_files.contains(&"aetheros-50.wav"));
     }
 
     #[test]
@@ -2388,8 +2388,8 @@ mod tests {
             .expect("select time-retention entries");
         let selected_files: Vec<&str> = selected.iter().map(|(_, name)| name.as_str()).collect();
 
-        assert_eq!(selected_files, vec!["speakoflow-100.wav"]);
-        assert!(!selected_files.contains(&"speakoflow-50.wav"));
+        assert_eq!(selected_files, vec!["aetheros-100.wav"]);
+        assert!(!selected_files.contains(&"aetheros-50.wav"));
     }
 
     // ---------------------------------------------------------------------
@@ -2559,14 +2559,14 @@ mod tests {
             .expect("count plan");
         assert_eq!(
             by_count.iter().map(|(_, f)| f.as_str()).collect::<Vec<_>>(),
-            vec!["speakoflow-100.wav"]
+            vec!["aetheros-100.wav"]
         );
 
         let by_time = HistoryManager::pending_deletions(&conn, RetentionPlan::OlderThan(200))
             .expect("time plan");
         assert_eq!(
             by_time.iter().map(|(_, f)| f.as_str()).collect::<Vec<_>>(),
-            vec!["speakoflow-100.wav"]
+            vec!["aetheros-100.wav"]
         );
     }
 
@@ -2624,7 +2624,7 @@ mod tests {
     #[test]
     fn wav_duration_reads_header_and_rejects_missing_files() {
         let dir = std::env::temp_dir();
-        let path = dir.join(format!("speakoflow-usage-test-{}.wav", std::process::id()));
+        let path = dir.join(format!("aetheros-usage-test-{}.wav", std::process::id()));
         let spec = hound::WavSpec {
             channels: 1,
             sample_rate: 16000,
@@ -2640,7 +2640,7 @@ mod tests {
         }
         assert_eq!(wav_duration_seconds(&path), Some(1.5));
 
-        let empty = dir.join(format!("speakoflow-usage-empty-{}.wav", std::process::id()));
+        let empty = dir.join(format!("aetheros-usage-empty-{}.wav", std::process::id()));
         hound::WavWriter::create(&empty, spec)
             .expect("create empty wav")
             .finalize()
@@ -2748,7 +2748,7 @@ mod tests {
             "INSERT INTO transcription_history (
                 file_name, timestamp, saved, title, transcription_text, dismissed
             ) VALUES (?1, ?2, 0, 'Dismissed', ?3, 1)",
-            params![format!("speakoflow-{}.wav", timestamp), timestamp, text],
+            params![format!("aetheros-{}.wav", timestamp), timestamp, text],
         )
         .expect("insert dismissed entry");
         conn.last_insert_rowid()

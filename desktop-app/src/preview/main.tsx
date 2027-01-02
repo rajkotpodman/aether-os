@@ -135,7 +135,7 @@ const PreviewApp: React.FC<{ initialStep: FlowStep }> = ({ initialStep }) => {
         <Toaster theme="system" />
         <div className="max-w-sm rounded-2xl border border-hairline bg-canvas p-6 text-center shadow-lg">
           <h2 className="text-base font-semibold text-ink">
-            SpeakoFlow is running in the tray
+            AetherOS is running in the tray
           </h2>
           <p className="mt-2 text-sm text-muted">
             Browser preview simulated closing to the Windows system tray.
@@ -145,7 +145,7 @@ const PreviewApp: React.FC<{ initialStep: FlowStep }> = ({ initialStep }) => {
             onClick={() => setWindowState("open")}
             className="mt-4 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 cursor-pointer"
           >
-            Reopen SpeakoFlow
+            Reopen AetherOS
           </button>
         </div>
       </div>

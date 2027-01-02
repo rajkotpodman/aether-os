@@ -35,10 +35,10 @@
     "downloading": "Téléchargement… {{progress}} %",
     "downloadingUnknown": "Téléchargement…",
     "installing": "Installation…",
-    "reopening": "SpeakoFlow se ferme pour installer la mise à jour et se rouvrira dans quelques secondes.",
+    "reopening": "AetherOS se ferme pour installer la mise à jour et se rouvrira dans quelques secondes.",
     "updatedTo": "Mis à jour vers la version {{version}}",
     "restart": "Redémarrer maintenant",
-    "readyToRestart": "La mise à jour est installée. Redémarrez SpeakoFlow pour en profiter.",
+    "readyToRestart": "La mise à jour est installée. Redémarrez AetherOS pour en profiter.",
     "installFailed": "La mise à jour ne s'est pas installée. Vous pouvez réessayer, ou télécharger le programme d'installation et le lancer vous-même.",
     "downloadFailed": "Le téléchargement n'a pas abouti. Vérifiez votre connexion et réessayez.",
     "downloadInstaller": "Télécharger le programme d'installation",
@@ -49,13 +49,13 @@
     "showInFolder": "Afficher dans le dossier",
     "viewRelease": "Voir sur GitHub",
     "hint": {
-      "windows": "SpeakoFlow se ferme, installe la mise à jour et se rouvre. Vous n'avez rien d'autre à faire.",
-      "macos": "SpeakoFlow redémarre sur la nouvelle version. macOS peut ensuite vous redemander d'autoriser le microphone et l'accessibilité.",
-      "linux": "SpeakoFlow redémarre sur la nouvelle version. Une installation .deb vous demande d'abord votre mot de passe."
+      "windows": "AetherOS se ferme, installe la mise à jour et se rouvre. Vous n'avez rien d'autre à faire.",
+      "macos": "AetherOS redémarre sur la nouvelle version. macOS peut ensuite vous redemander d'autoriser le microphone et l'accessibilité.",
+      "linux": "AetherOS redémarre sur la nouvelle version. Une installation .deb vous demande d'abord votre mot de passe."
     },
     "modes": {
       "portable": "Il s'agit de la version portable, qui ne peut pas se remplacer elle-même. Téléchargez la nouvelle version et copiez-y votre dossier Data.",
-      "packageManager": "SpeakoFlow a été installé par votre gestionnaire de paquets : mettez-le à jour depuis celui-ci, par exemple avec yay -Syu speakoflow-bin.",
+      "packageManager": "AetherOS a été installé par votre gestionnaire de paquets : mettez-le à jour depuis celui-ci, par exemple avec yay -Syu aetheros-bin.",
       "download": "Cette copie ne peut pas se mettre à jour d'elle-même. Téléchargez le programme d'installation et lancez-le pour obtenir la nouvelle version."
     },
     "pill": {
@@ -70,7 +70,7 @@
   "feedback": {
     "button": "Envoyer un commentaire",
     "title": "Envoyer un commentaire",
-    "description": "Je lis chaque message moi-même, alors dites-le comme ça vient. Merci de m'aider à améliorer SpeakoFlow.",
+    "description": "Je lis chaque message moi-même, alors dites-le comme ça vient. Merci de m'aider à améliorer AetherOS.",
     "kind": {
       "label": "Type de commentaire",
       "bug": "Bug",
@@ -79,7 +79,7 @@
     },
     "placeholder": {
       "bug": "Que s'est-il passé, et à quoi vous attendiez-vous ?",
-      "idea": "Qu'est-ce qui rendrait SpeakoFlow plus utile pour vous ?",
+      "idea": "Qu'est-ce qui rendrait AetherOS plus utile pour vous ?",
       "question": "Que voulez-vous savoir ?"
     },
     "messageLabel": "Message",
@@ -160,10 +160,10 @@
       "retry": "Réessayer"
     },
     "tour": {
-      "features": "Ce que fait SpeakoFlow",
+      "features": "Ce que fait AetherOS",
       "count": "{{current}} sur {{total}}",
       "next": "Suivant",
-      "finish": "Ouvrir SpeakoFlow",
+      "finish": "Ouvrir AetherOS",
       "tabs": {
         "dictate": "Dictée",
         "ask": "Assistant",
@@ -241,7 +241,7 @@
       "ready": "Tout est prêt"
     },
     "speechToText": {
-      "title": "Comment SpeakoFlow doit-il vous entendre ?",
+      "title": "Comment AetherOS doit-il vous entendre ?",
       "subtitle": "Cela transforme votre voix en texte, directement sur votre machine. Choisissez-en un, changez à tout moment.",
       "cards": {
         "fast": {
@@ -286,7 +286,7 @@
       "downloadStarted": "Téléchargement de votre modèle en arrière-plan."
     },
     "cleanup": {
-      "cardTitle": "SpeakoFlow Mini",
+      "cardTitle": "AetherOS Mini",
       "cardDescription": "Applique les commandes dictées comme « nouveau paragraphe » et « oublie ça ». Anglais uniquement.",
       "pill": "Nettoie votre dictée",
       "recommendedForDictation": "Recommandé pour la dictée",
@@ -306,7 +306,7 @@
       "downloadingVoice": "Votre modèle de voix arrive. {{percentage}} % effectués.",
       "downloadingGeneric": "Téléchargement en cours. {{percentage}} % effectués.",
       "signOff": "C'est tout. Allez, dites quelque chose.",
-      "openApp": "Ouvrir SpeakoFlow"
+      "openApp": "Ouvrir AetherOS"
     },
     "errors": {
       "selectModel": "Impossible de sélectionner ce modèle. Veuillez réessayer.",
@@ -438,7 +438,7 @@
     },
     "permissions": {
       "title": "Autorisations requises",
-      "description": "SpeakoFlow a besoin de quelques autorisations pour fonctionner correctement.",
+      "description": "AetherOS a besoin de quelques autorisations pour fonctionner correctement.",
       "microphone": {
         "title": "Accès au microphone",
         "description": "Nécessaire pour entendre votre voix pour la transcription."
@@ -448,7 +448,7 @@
         "description": "Nécessaire pour taper le texte transcrit dans vos applications.",
         "stuckHint": "Déjà activé dans les Réglages Système ? Après une mise à jour, macOS peut conserver une autorisation qui ne correspond plus à cette version.",
         "reset": "Réinitialiser l'autorisation",
-        "resetDone": "Réactivez maintenant SpeakoFlow dans les Réglages Système."
+        "resetDone": "Réactivez maintenant AetherOS dans les Réglages Système."
       },
       "grant": "Accorder l'autorisation",
       "granted": "Accordé",
@@ -457,7 +457,7 @@
       "errors": {
         "checkFailed": "Impossible de vérifier les autorisations. Veuillez réessayer.",
         "requestFailed": "Impossible de demander l'autorisation. Veuillez réessayer.",
-        "resetFailed": "Impossible de réinitialiser l'autorisation. Retirez SpeakoFlow de la liste Accessibilité, puis ajoutez-le à nouveau."
+        "resetFailed": "Impossible de réinitialiser l'autorisation. Retirez AetherOS de la liste Accessibilité, puis ajoutez-le à nouveau."
       }
     },
     "frame": {
@@ -686,7 +686,7 @@
       },
       "handsFree": {
         "unavailableKeys": "Fonctionne quand la dictée n'utilise que des touches de modification, comme Ctrl + Win. Avec {{keys}}, désactivez plutôt « Maintenir pour parler » : chaque dictée continue jusqu'à ce que vous appuyiez à nouveau sur les touches.",
-        "unavailableEngine": "Nécessite le moteur clavier SpeakoFlow Keys ({{where}}). Ou désactivez « Maintenir pour parler » : chaque dictée continue jusqu'à ce que vous appuyiez à nouveau sur les touches.",
+        "unavailableEngine": "Nécessite le moteur clavier AetherOS Keys ({{where}}). Ou désactivez « Maintenir pour parler » : chaque dictée continue jusqu'à ce que vous appuyiez à nouveau sur les touches.",
         "taken": "{{name}} utilise déjà {{keys}} : cette touche ne fait rien tant que l'un des deux n'a pas changé.",
         "needsKey": "Choisissez une seule touche, comme Espace ou Entrée. Une touche de modification seule ne peut pas être la touche mains libres.",
         "pressKey": "Appuyez sur une touche…",
@@ -743,9 +743,9 @@
       "clearSearch": "Effacer la recherche",
       "noSearchResults": "Aucun modèle nommé « {{query}} ».",
       "olderHint": "Ancien format. {{model}} ({{size}}) est la nouvelle version de ce modèle.",
-      "retiredHint": "Utilise un ancien moteur que SpeakoFlow n'inclut plus. Téléchargez plutôt {{model}} ({{size}}).",
+      "retiredHint": "Utilise un ancien moteur que AetherOS n'inclut plus. Téléchargez plutôt {{model}} ({{size}}).",
       "retired": {
-        "notice": "Ces modèles utilisaient un ancien moteur que SpeakoFlow n'inclut plus.",
+        "notice": "Ces modèles utilisaient un ancien moteur que AetherOS n'inclut plus.",
         "newVersion": "Nouvelle version : {{model}} · {{size}}",
         "getNewVersion": "Obtenir la nouvelle version",
         "useNewVersion": "Utiliser la nouvelle version",
@@ -808,7 +808,7 @@
         "rescanDone_one": "{{count}} modèle local trouvé.",
         "rescanDone_many": "{{count}} modèles locaux trouvés.",
         "rescanDone_other": "{{count}} modèles locaux trouvés.",
-        "footnote": "Les dossiers liés sont réanalysés au démarrage de SpeakoFlow, donc les modèles que vous y ajoutez ensuite apparaissent tout seuls. Délier un dossier ou retirer un modèle le retire seulement de cette liste — vos fichiers restent là où ils sont.",
+        "footnote": "Les dossiers liés sont réanalysés au démarrage de AetherOS, donc les modèles que vous y ajoutez ensuite apparaissent tout seuls. Délier un dossier ou retirer un modèle le retire seulement de cette liste — vos fichiers restent là où ils sont.",
         "removeTitle": "Retirer de la liste ?",
         "removeConfirm": "Retirer « {{modelName}} » de votre liste de modèles ?\n\nLe fichier lui-même reste là où il est :\n{{path}}",
         "missingBadge": "Fichier introuvable",
@@ -898,7 +898,7 @@
         "label": "Boutons de la souris comme raccourcis",
         "description": "Utilisez le bouton central, Précédent ou Suivant de votre souris comme raccourci : cliquez sur les touches d'un raccourci, puis appuyez sur le bouton. Tant qu'il sert de raccourci, le bouton ne fait rien d'autre.",
         "linux": "Sous Linux, seul le bouton central fonctionne.",
-        "needsEngine": "Nécessite la gestion du clavier SpeakoFlow Keys."
+        "needsEngine": "Nécessite la gestion du clavier AetherOS Keys."
       },
       "longFormChunking": {
         "title": "Découper les longs enregistrements",
@@ -916,11 +916,11 @@
       },
       "autostart": {
         "label": "Lancer au démarrage",
-        "description": "Ouvrir SpeakoFlow automatiquement lorsque vous vous connectez."
+        "description": "Ouvrir AetherOS automatiquement lorsque vous vous connectez."
       },
       "showTrayIcon": {
         "label": "Afficher l'icône dans la barre système",
-        "description": "Garder SpeakoFlow dans votre barre système."
+        "description": "Garder AetherOS dans votre barre système."
       },
       "trayIconColor": {
         "label": "Icône de la barre système en couleur",
@@ -928,7 +928,7 @@
       },
       "closeBehavior": {
         "label": "Quitter lorsque je ferme la fenêtre",
-        "description": "Lorsque cette option est désactivée, fermer la fenêtre laisse SpeakoFlow actif dans la barre système et vos raccourcis continuent de fonctionner. Lorsqu'elle est activée, fermer la fenêtre quitte complètement l'application."
+        "description": "Lorsque cette option est désactivée, fermer la fenêtre laisse AetherOS actif dans la barre système et vos raccourcis continuent de fonctionner. Lorsqu'elle est activée, fermer la fenêtre quitte complètement l'application."
       },
       "overlayStyle": {
         "title": "Fenêtre d'enregistrement",
@@ -1022,8 +1022,8 @@
       },
       "customWords": {
         "title": "Mots personnalisés",
-        "description": "Les noms, produits et expressions que SpeakoFlow doit orthographier à votre manière.",
-        "info": "Exemple : ajoutez « Kokoro » si SpeakoFlow écrit « Coco row ».",
+        "description": "Les noms, produits et expressions que AetherOS doit orthographier à votre manière.",
+        "info": "Exemple : ajoutez « Kokoro » si AetherOS écrit « Coco row ».",
         "placeholder": "Ajoutez un nom, un terme ou une courte expression",
         "add": "Ajouter",
         "empty": "Aucun mot personnalisé pour l'instant.",
@@ -1032,7 +1032,7 @@
       },
       "autoLearn": {
         "label": "Apprendre les mots que je corrige",
-        "description": "Retient votre orthographe quand vous corrigez un mot mal compris par SpeakoFlow.",
+        "description": "Retient votre orthographe quand vous corrigez un mot mal compris par AetherOS.",
         "info": "Seul le champ dans lequel il vient d'écrire est lu, pendant environ une minute. Rien n'est envoyé en ligne, et chaque mot appris est listé ici.",
         "unsupported": "L'apprentissage des corrections n'est disponible que sur Windows pour l'instant. Vous pouvez toujours ajouter des mots à la main ci-dessus.",
         "learnedTitle": "Appris à partir de vos corrections",
@@ -1046,7 +1046,7 @@
         "title": "Remplacements de texte",
         "description": "Remplacez une expression de votre transcription par un texte que vous utilisez souvent. Exemple : « mon e-mail » devient « alex@example.com ».",
         "rulesTitle": "Règles de remplacement",
-        "rulesHint": "Choisissez ce que SpeakoFlow entend et ce qu'il doit insérer.",
+        "rulesHint": "Choisissez ce que AetherOS entend et ce qu'il doit insérer.",
         "empty": "Créez une règle pour une expression que vous dites souvent.",
         "addFirst": "Créer la première règle",
         "addRule": "Ajouter un remplacement",
@@ -1312,7 +1312,7 @@
         },
         "model": {
           "emptyTitle": "Aucun modèle de nettoyage pour l'instant",
-          "emptyDescription": "SpeakoFlow Mini est un petit téléchargement conçu pour ça.",
+          "emptyDescription": "AetherOS Mini est un petit téléchargement conçu pour ça.",
           "choose": "Choisir un modèle",
           "tunedBadge": "Optimisé pour le nettoyage"
         },
@@ -1320,7 +1320,7 @@
           "title": "Choisissez votre modèle de nettoyage",
           "description": "Le nettoyage s'exécute après chaque dictée : la vitesse compte donc plus que la taille. Tout fonctionne hors ligne.",
           "recommendedTitle": "Recommandé pour le nettoyage",
-          "recommendedDescription": "SpeakoFlow Mini est entraîné pour cette seule tâche et y surpasse des modèles bien plus gros."
+          "recommendedDescription": "AetherOS Mini est entraîné pour cette seule tâche et y surpasse des modèles bien plus gros."
         },
         "promptGroupTitle": "Instructions de nettoyage",
         "tunedModelNotice": "Ce modèle est affiné pour le nettoyage de dictées en anglais : il donne son meilleur avec le prompt recommandé et sans style.",
@@ -1425,7 +1425,7 @@
       },
       "updateChecks": {
         "label": "Vérifier les mises à jour automatiquement",
-        "description": "Recherche une nouvelle version au démarrage de SpeakoFlow, puis toutes les 12 heures. Vous pouvez toujours vérifier manuellement."
+        "description": "Recherche une nouvelle version au démarrage de AetherOS, puis toutes les 12 heures. Vous pouvez toujours vérifier manuellement."
       },
       "soundTheme": {
         "label": "Thème sonore",
@@ -1485,7 +1485,7 @@
       "smartSpacing": {
         "label": "Espacement intelligent",
         "description": "Adapte chaque dictée au texte déjà présent dans le champ, pour s'arrêter et reprendre sans que les mots se collent.",
-        "info": "Avant de coller, SpeakoFlow regarde les quelques caractères autour du curseur et n'ajoute une espace que là où il en faut une. Si une app masque son texte, il se sert plutôt de sa propre dernière dictée. Rien n'est enregistré ni envoyé nulle part. Sur macOS, il utilise l'autorisation d'accessibilité que SpeakoFlow a déjà. Sous Linux, les apps Chrome, Electron et Qt ne partagent leur texte que si l'accessibilité du bureau est activée."
+        "info": "Avant de coller, AetherOS regarde les quelques caractères autour du curseur et n'ajoute une espace que là où il en faut une. Si une app masque son texte, il se sert plutôt de sa propre dernière dictée. Rien n'est enregistré ni envoyé nulle part. Sur macOS, il utilise l'autorisation d'accessibilité que AetherOS a déjà. Sous Linux, les apps Chrome, Electron et Qt ne partagent leur texte que si l'accessibilité du bureau est activée."
       },
       "smartSpacingFixCase": {
         "label": "Corriger les majuscules",
@@ -1493,7 +1493,7 @@
       },
       "smartSpacingJoin": {
         "label": "Relier les phrases interrompues",
-        "description": "Supprime le point ajouté par SpeakoFlow quand vous vous êtes arrêté au milieu d'une phrase, comme dans « Je suis allé au. »"
+        "description": "Supprime le point ajouté par AetherOS quand vous vous êtes arrêté au milieu d'une phrase, comme dans « Je suis allé au. »"
       },
       "keyboardImplementation": {
         "title": "Gestion du clavier",
@@ -1530,7 +1530,7 @@
       },
       "appDataDirectory": {
         "title": "Dossier des données de l'application",
-        "description": "Où SpeakoFlow conserve vos modèles, votre historique et vos paramètres."
+        "description": "Où AetherOS conserve vos modèles, votre historique et vos paramètres."
       },
       "sourceCode": {
         "title": "Code source",
@@ -1539,12 +1539,12 @@
       },
       "license": {
         "title": "Licence",
-        "description": "SpeakoFlow est un logiciel open source sous licence MIT, fondé sur Handy (également sous MIT) de CJ Pais.",
+        "description": "AetherOS est un logiciel open source sous licence MIT, fondé sur Handy (également sous MIT) de CJ Pais.",
         "button": "Voir la licence"
       },
       "supportDevelopment": {
         "title": "Soutenir le développement",
-        "description": "Aidez-nous à continuer à développer SpeakoFlow",
+        "description": "Aidez-nous à continuer à développer AetherOS",
         "button": "Faire un don"
       }
     },
@@ -1552,7 +1552,7 @@
       "enable": {
         "title": "Assistant",
         "label": "Activer l'assistant",
-        "description": "Désactivez cette option pour réduire SpeakoFlow à la dictée. Le panneau flottant est fermé et n'est jamais chargé, ses raccourcis sont libérés et la mémoire qu'il utilisait est rendue. Générer avec Flow et le nettoyage IA continuent de fonctionner."
+        "description": "Désactivez cette option pour réduire AetherOS à la dictée. Le panneau flottant est fermé et n'est jamais chargé, ses raccourcis sont libérés et la mémoire qu'il utilisait est rendue. Générer avec Flow et le nettoyage IA continuent de fonctionner."
       },
       "shortcuts": {
         "title": "Raccourcis"
@@ -1591,7 +1591,7 @@
         "deleteModelFailed": "Impossible de supprimer le modèle.",
         "finderSectionTitle": "Plus de modèles sur l'appareil",
         "finderTitle": "Parcourir Hugging Face",
-        "finderDescription": "Cherchez parmi des milliers de modèles GGUF et téléchargez-en un directement dans SpeakoFlow.",
+        "finderDescription": "Cherchez parmi des milliers de modèles GGUF et téléchargez-en un directement dans AetherOS.",
         "finderAction": "Trouver un modèle",
         "huggingFaceTitle": "Vos modèles",
         "catalogEmpty": "Aucun modèle local recommandé n'est disponible pour le moment."
@@ -1714,7 +1714,7 @@
           "label": "Moment de la capture"
         },
         "screenRecording": {
-          "description": "La vision d'écran nécessite l'autorisation d'enregistrement de l'écran sur macOS. Accordez-la dans les Réglages du système, puis redémarrez SpeakoFlow pour qu'elle prenne effet.",
+          "description": "La vision d'écran nécessite l'autorisation d'enregistrement de l'écran sur macOS. Accordez-la dans les Réglages du système, puis redémarrez AetherOS pour qu'elle prenne effet.",
           "grant": "Ouvrir les Réglages du système"
         }
       },
@@ -1891,7 +1891,7 @@
         "testGpuMoved": "Votre carte graphique a déformé l'extrait, il a donc été coupé. Kokoro utilise maintenant le processeur : testez à nouveau pour l'entendre.",
         "testGpuForced": "Votre carte graphique a déformé l'extrait, il a donc été coupé. Réglez « S'exécute sur » sur Automatique ou Processeur.",
         "testGpuSuspect": "L'extrait est sorti déformé, il a donc été coupé. Testez à nouveau pour vérifier votre carte graphique.",
-        "testPhrase": "Bonjour ! Ceci est un test de la sortie vocale de SpeakoFlow.",
+        "testPhrase": "Bonjour ! Ceci est un test de la sortie vocale de AetherOS.",
         "downloadStart": "Téléchargement de la voix Kokoro…",
         "downloadProgress": "Téléchargement de la voix Kokoro… {{progress}} %",
         "downloadReady": "Voix Kokoro prête ✓",
@@ -2088,7 +2088,7 @@
     "list": {
       "title": "Réunions enregistrées",
       "emptyTitle": "Aucune réunion pour l'instant",
-      "emptyHint": "Lancez l'enregistrement avant un appel : SpeakoFlow conserve la transcription, découpée par intervenant.",
+      "emptyHint": "Lancez l'enregistrement avant un appel : AetherOS conserve la transcription, découpée par intervenant.",
       "loadMore": "Charger plus",
       "speakers_one": "{{count}} intervenant",
       "speakers_many": "{{count}} intervenants",
@@ -2255,7 +2255,7 @@
   },
   "accessibility": {
     "permissionsRequired": "Autorisations d'accessibilité requises",
-    "permissionsDescription": "SpeakoFlow a besoin des autorisations d'accessibilité pour taper le texte transcrit.",
+    "permissionsDescription": "AetherOS a besoin des autorisations d'accessibilité pour taper le texte transcrit.",
     "openSettings": "Ouvrir les Préférences Système",
     "dismiss": "Ignorer"
   },
@@ -2284,7 +2284,7 @@
   },
   "appLanguage": {
     "title": "Langue de l'application",
-    "description": "Changer la langue de l'interface de SpeakoFlow"
+    "description": "Changer la langue de l'interface de AetherOS"
   },
   "overlay": {
     "preparing": "Préparation du micro…",
@@ -2651,7 +2651,7 @@
       "performance": "Performances"
     },
     "about": {
-      "appName": "SpeakoFlow",
+      "appName": "AetherOS",
       "version": "Version {{version}}",
       "project": "Projet",
       "docs": "Documentation",
@@ -2669,7 +2669,7 @@
     "subtitleTap": "Appuyez sur votre raccourci dans n'importe quelle application, parlez, puis appuyez à nouveau. Vos mots apparaissent à l'emplacement du curseur.",
     "needsModel": {
       "title": "Choisissez un modèle vocal pour commencer à dicter.",
-      "description": "SpeakoFlow a besoin d'un modèle de reconnaissance vocale avant de pouvoir écrire ce que vous dites.",
+      "description": "AetherOS a besoin d'un modèle de reconnaissance vocale avant de pouvoir écrire ce que vous dites.",
       "action": "Choisir un modèle"
     },
     "stats": {
@@ -2748,8 +2748,8 @@
         "open": "Réglages du clavier"
       },
       "linux": {
-        "wayland": "Sous Wayland, votre bureau ne transmet ces touches à SpeakoFlow que lorsqu'une de ses fenêtres est au premier plan. Pour les utiliser dans n'importe quelle app, ajoutez-les comme raccourcis dans les paramètres du système.",
-        "noAccess": "SpeakoFlow Keys ne peut pas lire le clavier sur cet ordinateur, ces raccourcis ne font donc encore rien.",
+        "wayland": "Sous Wayland, votre bureau ne transmet ces touches à AetherOS que lorsqu'une de ses fenêtres est au premier plan. Pour les utiliser dans n'importe quelle app, ajoutez-les comme raccourcis dans les paramètres du système.",
+        "noAccess": "AetherOS Keys ne peut pas lire le clavier sur cet ordinateur, ces raccourcis ne font donc encore rien.",
         "setUp": "Configurer",
         "where": {
           "gnome": "Ouvrez Paramètres → Clavier → Afficher et personnaliser les raccourcis → Raccourcis personnalisés, ajoutez-en un pour chaque commande ci-dessous et appuyez sur les touches voulues.",
@@ -2757,7 +2757,7 @@
           "other": "Ajoutez un raccourci personnalisé dans les paramètres clavier de votre bureau, ou une ligne bind dans la configuration de votre compositeur, pour chaque commande ci-dessous."
         },
         "tapOnly": "Un raccourci ajouté ainsi fonctionne comme « Appuyer pour activer » : appuyez une fois pour démarrer et une autre fois pour arrêter.",
-        "access": "Ou autorisez SpeakoFlow Keys à lire le clavier. Exécutez ceci dans un terminal, puis déconnectez-vous et reconnectez-vous :",
+        "access": "Ou autorisez AetherOS Keys à lire le clavier. Exécutez ceci dans un terminal, puis déconnectez-vous et reconnectez-vous :",
         "copy": "Copier",
         "copied": "Copié"
       }
@@ -2789,7 +2789,7 @@
     }
   },
   "speechUpdate": {
-    "title": "{{model}} utilisait un ancien moteur que SpeakoFlow n'inclut plus.",
+    "title": "{{model}} utilisait un ancien moteur que AetherOS n'inclut plus.",
     "newVersion": "Sa nouvelle version est {{model}}.",
     "ready": "{{model}} est téléchargé et prêt.",
     "noVersion": "Choisissez un autre modèle pour continuer à dicter.",
@@ -2798,12 +2798,12 @@
     "retry": "Réessayer",
     "chooseAnother": "Choisir un autre modèle",
     "progressLabel": "Téléchargement de la nouvelle version",
-    "dialogTitle": "SpeakoFlow a un nouveau moteur vocal",
+    "dialogTitle": "AetherOS a un nouveau moteur vocal",
     "dialogBody": "Il est plus rapide et plus stable, vous rencontrerez donc moins de problèmes. {{model}} utilisait l'ancien moteur et a besoin de sa nouvelle version pour continuer à fonctionner.",
     "later": "Plus tard"
   },
   "modelsHub": {
-    "description": "Dans SpeakoFlow, chaque tâche est confiée à un modèle de votre choix. Exécutez-le sur cet ordinateur pour la confidentialité, ou dans le cloud pour la rapidité.",
+    "description": "Dans AetherOS, chaque tâche est confiée à un modèle de votre choix. Exécutez-le sur cet ordinateur pour la confidentialité, ou dans le cloud pour la rapidité.",
     "addLocal": "Ajouter un fichier de modèle",
     "privacyNote": "Les modèles sur cet ordinateur n'envoient jamais votre voix ni votre texte ailleurs. Les modèles cloud les envoient au fournisseur choisi, avec votre clé API.",
     "inUse": "Utilisé",
@@ -2964,12 +2964,12 @@
     "shortcutRow": "Raccourci"
   },
   "dictionary": {
-    "description": "Apprenez à SpeakoFlow les noms et les termes que vous utilisez, et créez des raccourcis qui se développent en texte plus long.",
+    "description": "Apprenez à AetherOS les noms et les termes que vous utilisez, et créez des raccourcis qui se développent en texte plus long.",
     "words": {
       "title": "Vos mots",
-      "description": "Noms, jargon et orthographes que SpeakoFlow doit toujours respecter.",
+      "description": "Noms, jargon et orthographes que AetherOS doit toujours respecter.",
       "placeholder": "Ajoutez un nom, un terme ou une orthographe…",
-      "empty": "Rien pour l'instant. Ajoutez les mots sur lesquels SpeakoFlow se trompe souvent."
+      "empty": "Rien pour l'instant. Ajoutez les mots sur lesquels AetherOS se trompe souvent."
     },
     "replacements": {
       "title": "Remplacements",
@@ -3360,7 +3360,7 @@
     "or": "ou",
     "changeOther": "Modifier les autres touches du raccourci {{name}}",
     "pressKeysOrButton": "Appuyez sur des touches ou un bouton de la souris…",
-    "mouseNeedsKeysEngine": "Les boutons de la souris nécessitent la gestion du clavier SpeakoFlow Keys (Paramètres → Avancé → Expérimental).",
+    "mouseNeedsKeysEngine": "Les boutons de la souris nécessitent la gestion du clavier AetherOS Keys (Paramètres → Avancé → Expérimental).",
     "mouse": {
       "middle": "Bouton central",
       "back": "Bouton Précédent",
@@ -3439,7 +3439,7 @@
     }
   },
   "insights": {
-    "about": "Votre utilisation de SpeakoFlow, comptabilisée sur cet ordinateur.",
+    "about": "Votre utilisation de AetherOS, comptabilisée sur cet ordinateur.",
     "nothingYet": "Vos statistiques apparaîtront dès que vous dicterez, poserez une question à l'assistant ou enregistrerez une réunion.",
     "goHome": "Voir vos raccourcis",
     "figures": {
@@ -3507,7 +3507,7 @@
     },
     "share": {
       "button": "Partager",
-      "nothingYet": "Vous aurez quelque chose à partager une fois que vous aurez utilisé SpeakoFlow.",
+      "nothingYet": "Vous aurez quelque chose à partager une fois que vous aurez utilisé AetherOS.",
       "title": "Partagez vos statistiques",
       "private": "Créée sur cet ordinateur. Rien n'est envoyé en ligne.",
       "size": "Taille",
@@ -3538,13 +3538,13 @@
       "openSite": "Ouvrir {{site}}",
       "openFailed": "Impossible d'ouvrir {{site}}",
       "more": "Autres applications",
-      "sheetTitle": "Mes statistiques SpeakoFlow",
+      "sheetTitle": "Mes statistiques AetherOS",
       "shareFailed": "Impossible d'ouvrir le partage",
       "drawFailed": "Impossible de générer les cartes. Fermez cette fenêtre et réessayez.",
       "tagline": "Gratuit · Open source · Fonctionne hors ligne",
       "cards": {
         "highlights": {
-          "title": "Mon bilan SpeakoFlow",
+          "title": "Mon bilan AetherOS",
           "words_one": "mot dicté",
           "words_many": "mots dictés",
           "words_other": "mots dictés",
@@ -3621,15 +3621,15 @@
         }
       },
       "post": {
-        "dictation_one": "J'ai dicté {{formatted}} mot à mon ordinateur au lieu de le taper, grâce à SpeakoFlow.",
-        "dictation_many": "J'ai dicté {{formatted}} de mots à mon ordinateur au lieu de les taper, grâce à SpeakoFlow.",
-        "dictation_other": "J'ai dicté {{formatted}} mots à mon ordinateur au lieu de les taper, grâce à SpeakoFlow.",
-        "asks_one": "J'ai posé {{formatted}} question à l'assistant de SpeakoFlow sans changer d'onglet.",
-        "asks_many": "J'ai posé {{formatted}} de questions à l'assistant de SpeakoFlow sans changer d'onglet.",
-        "asks_other": "J'ai posé {{formatted}} questions à l'assistant de SpeakoFlow sans changer d'onglet.",
-        "meetings_one": "SpeakoFlow a enregistré {{formatted}} réunion et pris les notes à ma place.",
-        "meetings_many": "SpeakoFlow a enregistré {{formatted}} de réunions et pris les notes à ma place.",
-        "meetings_other": "SpeakoFlow a enregistré {{formatted}} réunions et pris les notes à ma place."
+        "dictation_one": "J'ai dicté {{formatted}} mot à mon ordinateur au lieu de le taper, grâce à AetherOS.",
+        "dictation_many": "J'ai dicté {{formatted}} de mots à mon ordinateur au lieu de les taper, grâce à AetherOS.",
+        "dictation_other": "J'ai dicté {{formatted}} mots à mon ordinateur au lieu de les taper, grâce à AetherOS.",
+        "asks_one": "J'ai posé {{formatted}} question à l'assistant de AetherOS sans changer d'onglet.",
+        "asks_many": "J'ai posé {{formatted}} de questions à l'assistant de AetherOS sans changer d'onglet.",
+        "asks_other": "J'ai posé {{formatted}} questions à l'assistant de AetherOS sans changer d'onglet.",
+        "meetings_one": "AetherOS a enregistré {{formatted}} réunion et pris les notes à ma place.",
+        "meetings_many": "AetherOS a enregistré {{formatted}} de réunions et pris les notes à ma place.",
+        "meetings_other": "AetherOS a enregistré {{formatted}} réunions et pris les notes à ma place."
       }
     }
   },
@@ -3637,11 +3637,11 @@
     "restored": "Vos paramètres étaient endommagés et ont été restaurés à partir d'une sauvegarde.",
     "restoredDescription": "Vos dernières modifications peuvent manquer.",
     "unrecoverableTitle": "Impossible de récupérer vos paramètres",
-    "unrecoverableDescription": "SpeakoFlow a démarré avec les paramètres par défaut. Le fichier endommagé a été conservé sous le nom {{file}}.",
+    "unrecoverableDescription": "AetherOS a démarré avec les paramètres par défaut. Le fichier endommagé a été conservé sous le nom {{file}}.",
     "notSavingTitle": "Les modifications des paramètres ne seront pas enregistrées",
-    "notSavingDescription": "Le fichier de paramètres n'a pas pu être lu, il a donc été laissé tel quel. Redémarrez SpeakoFlow pour réessayer.",
+    "notSavingDescription": "Le fichier de paramètres n'a pas pu être lu, il a donc été laissé tel quel. Redémarrez AetherOS pour réessayer.",
     "saveFailingTitle": "Les paramètres ne sont pas enregistrés",
-    "saveFailingDescription": "Vos dernières modifications ne sont pas encore enregistrées. SpeakoFlow continue d'essayer.",
+    "saveFailingDescription": "Vos dernières modifications ne sont pas encore enregistrées. AetherOS continue d'essayer.",
     "dismiss": "Ignorer"
   }
 }

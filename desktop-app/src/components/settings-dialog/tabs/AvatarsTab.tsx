@@ -96,7 +96,7 @@ export const AvatarsTab: React.FC = () => {
 
         <SettingContainer
           title="Show Avatar When Main Window Is Minimized"
-          description="Keep the floating avatar visible and animated when SpeakoFlow is minimized."
+          description="Keep the floating avatar visible and animated when AetherOS is minimized."
           layout="horizontal"
           grouped={true}
         >
@@ -124,7 +124,7 @@ export const AvatarsTab: React.FC = () => {
 
         <SettingContainer
           title="Lip-Sync / Speaking Animation"
-          description="Animate mouth and glow ring when SpeakoFlow is listening, thinking, or speaking."
+          description="Animate mouth and glow ring when AetherOS is listening, thinking, or speaking."
           layout="horizontal"
           grouped={true}
         >

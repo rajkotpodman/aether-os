@@ -6,7 +6,7 @@
 export function isPreviewMode(): boolean {
   if (typeof window === "undefined") return false;
   return Boolean(
-    (window as unknown as Record<string, unknown>).__SPEAKOFLOW_PREVIEW__,
+    (window as unknown as Record<string, unknown>).__AETHEROS_PREVIEW__,
   );
 }
 
@@ -21,9 +21,9 @@ export function isRealTauri(): boolean {
 if (
   typeof window !== "undefined" &&
   isRealTauri() &&
-  !(window as unknown as Record<string, unknown>).__SPEAKOFLOW_FETCH_PATCHED__
+  !(window as unknown as Record<string, unknown>).__AETHEROS_FETCH_PATCHED__
 ) {
-  (window as unknown as Record<string, unknown>).__SPEAKOFLOW_FETCH_PATCHED__ = true;
+  (window as unknown as Record<string, unknown>).__AETHEROS_FETCH_PATCHED__ = true;
   const origFetch = window.fetch.bind(window);
   const localApiBase = "http://127.0.0.1:3000";
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {

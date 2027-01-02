@@ -35,10 +35,10 @@
     "downloading": "İndiriliyor… %{{progress}}",
     "downloadingUnknown": "İndiriliyor…",
     "installing": "Yükleniyor…",
-    "reopening": "SpeakoFlow güncellemeyi yüklemek için kapanacak ve birkaç saniye içinde yeniden açılacak.",
+    "reopening": "AetherOS güncellemeyi yüklemek için kapanacak ve birkaç saniye içinde yeniden açılacak.",
     "updatedTo": "{{version}} sürümüne güncellendi",
     "restart": "Şimdi yeniden başlat",
-    "readyToRestart": "Güncelleme yüklendi. Kullanmaya başlamak için SpeakoFlow'u yeniden başlatın.",
+    "readyToRestart": "Güncelleme yüklendi. Kullanmaya başlamak için AetherOS'u yeniden başlatın.",
     "installFailed": "Güncelleme yüklenemedi. Tekrar deneyebilir ya da yükleyiciyi indirip kendiniz çalıştırabilirsiniz.",
     "downloadFailed": "İndirme tamamlanmadı. Bağlantınızı kontrol edip tekrar deneyin.",
     "downloadInstaller": "Yükleyiciyi indir",
@@ -49,13 +49,13 @@
     "showInFolder": "Klasörde göster",
     "viewRelease": "GitHub'da görüntüle",
     "hint": {
-      "windows": "SpeakoFlow kapanır, güncellemeyi yükler ve yeniden açılır. Başka bir şeye tıklamanız gerekmez.",
-      "macos": "SpeakoFlow yeni sürümle yeniden başlar. macOS ardından Mikrofon ve Erişilebilirlik izinlerini yeniden vermenizi isteyebilir.",
-      "linux": "SpeakoFlow yeni sürümle yeniden başlar. .deb kurulumu önce parolanızı sorar."
+      "windows": "AetherOS kapanır, güncellemeyi yükler ve yeniden açılır. Başka bir şeye tıklamanız gerekmez.",
+      "macos": "AetherOS yeni sürümle yeniden başlar. macOS ardından Mikrofon ve Erişilebilirlik izinlerini yeniden vermenizi isteyebilir.",
+      "linux": "AetherOS yeni sürümle yeniden başlar. .deb kurulumu önce parolanızı sorar."
     },
     "modes": {
       "portable": "Bu, kendini değiştiremeyen taşınabilir sürümdür. Yeni sürümü indirin ve Data klasörünüzü içine kopyalayın.",
-      "packageManager": "SpeakoFlow'u paket yöneticiniz yükledi, bu yüzden oradan güncelleyin; örneğin yay -Syu speakoflow-bin ile.",
+      "packageManager": "AetherOS'u paket yöneticiniz yükledi, bu yüzden oradan güncelleyin; örneğin yay -Syu aetheros-bin ile.",
       "download": "Bu kopya kendini yerinde güncelleyemez. Yeni sürümü almak için yükleyiciyi indirip çalıştırın."
     },
     "pill": {
@@ -70,7 +70,7 @@
   "feedback": {
     "button": "Geri bildirim gönder",
     "title": "Geri bildirim gönder",
-    "description": "Her mesajı kendim okuyorum, o yüzden aklınıza nasıl geliyorsa öyle yazın. SpeakoFlow'u daha iyi hâle getirmeye yardım ettiğiniz için teşekkürler.",
+    "description": "Her mesajı kendim okuyorum, o yüzden aklınıza nasıl geliyorsa öyle yazın. AetherOS'u daha iyi hâle getirmeye yardım ettiğiniz için teşekkürler.",
     "kind": {
       "label": "Geri bildirim türü",
       "bug": "Hata",
@@ -79,7 +79,7 @@
     },
     "placeholder": {
       "bug": "Ne oldu ve bunun yerine ne bekliyordunuz?",
-      "idea": "SpeakoFlow'u sizin için ne daha iyi yapardı?",
+      "idea": "AetherOS'u sizin için ne daha iyi yapardı?",
       "question": "Ne öğrenmek istersiniz?"
     },
     "messageLabel": "Mesaj",
@@ -159,10 +159,10 @@
       "retry": "Tekrar dene"
     },
     "tour": {
-      "features": "SpeakoFlow neler yapar",
+      "features": "AetherOS neler yapar",
       "count": "{{current}}/{{total}}",
       "next": "İleri",
-      "finish": "SpeakoFlow'u aç",
+      "finish": "AetherOS'u aç",
       "tabs": {
         "dictate": "Dikte",
         "ask": "Asistan",
@@ -240,7 +240,7 @@
       "ready": "Hazırsınız"
     },
     "speechToText": {
-      "title": "SpeakoFlow sizi nasıl duysun?",
+      "title": "AetherOS sizi nasıl duysun?",
       "subtitle": "Bu, sesinizi doğrudan makinenizde metne dönüştürür. Birini seçin, istediğiniz zaman değiştirin.",
       "cards": {
         "fast": {
@@ -285,7 +285,7 @@
       "downloadStarted": "Modeliniz arka planda indiriliyor."
     },
     "cleanup": {
-      "cardTitle": "SpeakoFlow Mini",
+      "cardTitle": "AetherOS Mini",
       "cardDescription": "“yeni paragraf” ve “onu sil” gibi sözlü düzenlemeleri uygular. Yalnızca İngilizce.",
       "pill": "Diktenizi temizler",
       "recommendedForDictation": "Dikte için önerilir",
@@ -305,7 +305,7 @@
       "downloadingVoice": "Ses modeliniz iniyor. %{{percentage}} tamamlandı.",
       "downloadingGeneric": "İndirme sürüyor. %{{percentage}} tamamlandı.",
       "signOff": "Hepsi bu. Hadi bir şeyler söyleyin.",
-      "openApp": "SpeakoFlow'u aç"
+      "openApp": "AetherOS'u aç"
     },
     "errors": {
       "selectModel": "Bu model seçilemedi. Lütfen tekrar deneyin.",
@@ -437,7 +437,7 @@
     },
     "permissions": {
       "title": "İzinler gerekli",
-      "description": "SpeakoFlow'nin düzgün çalışabilmesi için birkaç izne ihtiyacı var.",
+      "description": "AetherOS'nin düzgün çalışabilmesi için birkaç izne ihtiyacı var.",
       "microphone": {
         "title": "Mikrofon erişimi",
         "description": "Sesinizi transkripsiyon için alabilmek için gereklidir."
@@ -447,7 +447,7 @@
         "description": "Transkribe edilen metni uygulamalarınıza yazabilmek için gereklidir.",
         "stuckHint": "Sistem Ayarları'nda zaten açık mı? Bir güncellemeden sonra macOS, bu sürümle artık eşleşmeyen bir izni tutabilir.",
         "reset": "İzni sıfırla",
-        "resetDone": "Şimdi Sistem Ayarları'nda SpeakoFlow'u yeniden açın."
+        "resetDone": "Şimdi Sistem Ayarları'nda AetherOS'u yeniden açın."
       },
       "grant": "İzin ver",
       "granted": "Verildi",
@@ -456,7 +456,7 @@
       "errors": {
         "checkFailed": "İzinler kontrol edilemedi. Lütfen tekrar deneyin.",
         "requestFailed": "İzin istenemedi. Lütfen tekrar deneyin.",
-        "resetFailed": "İzin sıfırlanamadı. SpeakoFlow'u Erişilebilirlik listesinden kaldırıp yeniden ekleyin."
+        "resetFailed": "İzin sıfırlanamadı. AetherOS'u Erişilebilirlik listesinden kaldırıp yeniden ekleyin."
       }
     },
     "frame": {
@@ -684,7 +684,7 @@
       },
       "handsFree": {
         "unavailableKeys": "Dikte yalnızca Ctrl + Win gibi değiştirici tuşlardan oluştuğunda çalışır. {{keys}} ile bunun yerine “Konuşmak için basılı tut” seçeneğini kapatın: her dikte, tuşlara yeniden basana kadar sürer.",
-        "unavailableEngine": "SpeakoFlow Keys klavye motoru gerekir ({{where}}). Ya da “Konuşmak için basılı tut” seçeneğini kapatın: her dikte, tuşlara yeniden basana kadar sürer.",
+        "unavailableEngine": "AetherOS Keys klavye motoru gerekir ({{where}}). Ya da “Konuşmak için basılı tut” seçeneğini kapatın: her dikte, tuşlara yeniden basana kadar sürer.",
         "taken": "{{name}} zaten {{keys}} kullanıyor; biri değişene kadar bu tuş bir şey yapmaz.",
         "needsKey": "Boşluk ya da Enter gibi tek bir tuş seçin. Tek başına bir değiştirici tuş eller serbest tuşu olamaz.",
         "pressKey": "Bir tuşa basın…",
@@ -741,9 +741,9 @@
       "clearSearch": "Aramayı temizle",
       "noSearchResults": "“{{query}}” adlı model yok.",
       "olderHint": "Eski biçim. {{model}} ({{size}}) bu modelin yeni sürümü.",
-      "retiredHint": "SpeakoFlow'un artık içermediği eski bir motor kullanıyor. Bunun yerine {{model}} ({{size}}) indirin.",
+      "retiredHint": "AetherOS'un artık içermediği eski bir motor kullanıyor. Bunun yerine {{model}} ({{size}}) indirin.",
       "retired": {
-        "notice": "Bu modeller, SpeakoFlow'un artık içermediği eski bir motor kullanıyordu.",
+        "notice": "Bu modeller, AetherOS'un artık içermediği eski bir motor kullanıyordu.",
         "newVersion": "Yeni sürüm: {{model}} · {{size}}",
         "getNewVersion": "Yeni sürümü indir",
         "useNewVersion": "Yeni sürümü kullan",
@@ -802,7 +802,7 @@
         "rescanning": "Yeniden taranıyor…",
         "rescanDone_one": "{{count}} yerel model bulundu.",
         "rescanDone_other": "{{count}} yerel model bulundu.",
-        "footnote": "Bağlı klasörler SpeakoFlow her açıldığında yeniden taranır; bu yüzden sonradan eklediğiniz modeller kendiliğinden görünür. Bir klasörün bağlantısını kaldırmak veya bir modeli kaldırmak onu yalnızca bu listeden siler — dosyalarınız olduğu yerde kalır.",
+        "footnote": "Bağlı klasörler AetherOS her açıldığında yeniden taranır; bu yüzden sonradan eklediğiniz modeller kendiliğinden görünür. Bir klasörün bağlantısını kaldırmak veya bir modeli kaldırmak onu yalnızca bu listeden siler — dosyalarınız olduğu yerde kalır.",
         "removeTitle": "Listeden kaldırılsın mı?",
         "removeConfirm": "“{{modelName}}” model listenizden kaldırılsın mı?\n\nDosyanın kendisi olduğu yerde kalır:\n{{path}}",
         "missingBadge": "Dosya yok",
@@ -892,7 +892,7 @@
         "label": "Kısayol olarak fare düğmeleri",
         "description": "Farenizin orta, Geri veya İleri düğmesini kısayol olarak kullanın: bir kısayolun tuşlarına tıklayın, ardından düğmeye basın. Kısayol olduğu sürece düğme başka bir şey yapmaz.",
         "linux": "Linux'ta yalnızca orta düğme çalışır.",
-        "needsEngine": "SpeakoFlow Keys klavye altyapısını gerektirir."
+        "needsEngine": "AetherOS Keys klavye altyapısını gerektirir."
       },
       "longFormChunking": {
         "title": "Uzun kayıtları böl",
@@ -910,11 +910,11 @@
       },
       "autostart": {
         "label": "Başlangıçta çalıştır",
-        "description": "Oturum açtığınızda SpeakoFlow'u otomatik olarak açar."
+        "description": "Oturum açtığınızda AetherOS'u otomatik olarak açar."
       },
       "showTrayIcon": {
         "label": "Tepsi simgesini göster",
-        "description": "SpeakoFlow'u sistem tepsisinde tutar."
+        "description": "AetherOS'u sistem tepsisinde tutar."
       },
       "trayIconColor": {
         "label": "Renkli tepsi simgesi",
@@ -922,7 +922,7 @@
       },
       "closeBehavior": {
         "label": "Pencereyi kapattığımda uygulamadan çık",
-        "description": "Kapalıyken pencereyi kapatmak SpeakoFlow'u tepside çalışır durumda tutar, böylece kısayollarınız çalışmaya devam eder. Açıkken pencereyi kapatmak uygulamayı tamamen kapatır."
+        "description": "Kapalıyken pencereyi kapatmak AetherOS'u tepside çalışır durumda tutar, böylece kısayollarınız çalışmaya devam eder. Açıkken pencereyi kapatmak uygulamayı tamamen kapatır."
       },
       "overlayStyle": {
         "title": "Kaplama",
@@ -1016,8 +1016,8 @@
       },
       "customWords": {
         "title": "Özel kelimeler",
-        "description": "SpeakoFlow'un sizin istediğiniz gibi yazması gereken adlar, ürünler ve ifadeler.",
-        "info": "Örnek: SpeakoFlow “Coco row” yazıyorsa “Kokoro” ekleyin.",
+        "description": "AetherOS'un sizin istediğiniz gibi yazması gereken adlar, ürünler ve ifadeler.",
+        "info": "Örnek: AetherOS “Coco row” yazıyorsa “Kokoro” ekleyin.",
         "placeholder": "Bir ad, terim veya kısa ifade ekleyin",
         "add": "Ekle",
         "empty": "Henüz özel kelime yok.",
@@ -1026,7 +1026,7 @@
       },
       "autoLearn": {
         "label": "Düzelttiğim kelimeleri öğren",
-        "description": "SpeakoFlow'un yanlış yazdığı bir kelimeyi düzelttiğinizde yazılışınızı hatırlar.",
+        "description": "AetherOS'un yanlış yazdığı bir kelimeyi düzelttiğinizde yazılışınızı hatırlar.",
         "info": "Yalnızca az önce yazdığı alanı, yaklaşık bir dakika boyunca okur. Hiçbir şey yüklenmez ve öğrendiği her kelime burada listelenir.",
         "unsupported": "Düzeltmelerden öğrenme şimdilik yalnızca Windows'ta kullanılabilir. Yine de yukarıdan kelimeleri elle ekleyebilirsiniz.",
         "learnedTitle": "Düzeltmelerinizden öğrenilenler",
@@ -1040,7 +1040,7 @@
         "title": "Metin değiştirmeleri",
         "description": "Transkriptinizdeki bir ifadeyi, sık kullandığınız bir metinle değiştirin. Örnek: “e-postam” ifadesi “alex@example.com” olur.",
         "rulesTitle": "Değiştirme kuralları",
-        "rulesHint": "SpeakoFlow'un ne duyacağını ve ne ekleyeceğini seçin.",
+        "rulesHint": "AetherOS'un ne duyacağını ve ne ekleyeceğini seçin.",
         "empty": "Sık söylediğiniz bir ifade için kural oluşturun.",
         "addFirst": "İlk kuralı oluştur",
         "addRule": "Değiştirme ekle",
@@ -1306,7 +1306,7 @@
         },
         "model": {
           "emptyTitle": "Henüz temizleme modeli yok",
-          "emptyDescription": "SpeakoFlow Mini, tam bu iş için hazırlanmış küçük bir indirmedir.",
+          "emptyDescription": "AetherOS Mini, tam bu iş için hazırlanmış küçük bir indirmedir.",
           "choose": "Bir model seç",
           "tunedBadge": "Temizleme için ayarlanmış"
         },
@@ -1314,7 +1314,7 @@
           "title": "Temizleme modelinizi seçin",
           "description": "Temizleme her diktenin ardından çalışır; bu yüzden hız boyuttan önemlidir. Her şey çevrimdışı çalışır.",
           "recommendedTitle": "Temizleme için önerilir",
-          "recommendedDescription": "SpeakoFlow Mini yalnızca bu iş için eğitildi ve bu işte çok daha büyük modelleri geride bırakıyor."
+          "recommendedDescription": "AetherOS Mini yalnızca bu iş için eğitildi ve bu işte çok daha büyük modelleri geride bırakıyor."
         },
         "promptGroupTitle": "Temizleme talimatları",
         "tunedModelNotice": "Bu model İngilizce dikte temizliği için ince ayarlandı; bu yüzden en iyi sonucu önerilen prompt ile ve stil olmadan verir.",
@@ -1418,7 +1418,7 @@
       },
       "updateChecks": {
         "label": "Güncellemeleri otomatik kontrol et",
-        "description": "SpeakoFlow açıldığında ve her 12 saatte bir yeni sürüm arar. İstediğiniz zaman elle de kontrol edebilirsiniz."
+        "description": "AetherOS açıldığında ve her 12 saatte bir yeni sürüm arar. İstediğiniz zaman elle de kontrol edebilirsiniz."
       },
       "soundTheme": {
         "label": "Ses teması",
@@ -1476,7 +1476,7 @@
       "smartSpacing": {
         "label": "Akıllı boşluk",
         "description": "Her dikteyi alanda zaten bulunan metne uydurur; böylece durup devam ettiğinizde kelimeler birbirine yapışmaz.",
-        "info": "Yapıştırmadan önce SpeakoFlow imlecin çevresindeki birkaç karaktere bakar ve yalnızca gereken yerde boşluk ekler. Bir uygulama metnini gizliyorsa, bunun yerine kendi son diktesini kullanır. Hiçbir şey kaydedilmez veya bir yere gönderilmez. macOS'ta SpeakoFlow'un zaten sahip olduğu Erişilebilirlik iznini kullanır. Linux'ta Chrome, Electron ve Qt uygulamaları metinlerini yalnızca masaüstünün erişilebilirlik ayarı açıkken paylaşır."
+        "info": "Yapıştırmadan önce AetherOS imlecin çevresindeki birkaç karaktere bakar ve yalnızca gereken yerde boşluk ekler. Bir uygulama metnini gizliyorsa, bunun yerine kendi son diktesini kullanır. Hiçbir şey kaydedilmez veya bir yere gönderilmez. macOS'ta AetherOS'un zaten sahip olduğu Erişilebilirlik iznini kullanır. Linux'ta Chrome, Electron ve Qt uygulamaları metinlerini yalnızca masaüstünün erişilebilirlik ayarı açıkken paylaşır."
       },
       "smartSpacingFixCase": {
         "label": "Büyük harfleri düzelt",
@@ -1484,7 +1484,7 @@
       },
       "smartSpacingJoin": {
         "label": "Yarım kalan cümleleri birleştir",
-        "description": "Cümlenin ortasında durduğunuzda SpeakoFlow'un eklediği noktayı kaldırır, örneğin \"I went to the.\""
+        "description": "Cümlenin ortasında durduğunuzda AetherOS'un eklediği noktayı kaldırır, örneğin \"I went to the.\""
       },
       "keyboardImplementation": {
         "title": "Klavye altyapısı",
@@ -1521,7 +1521,7 @@
       },
       "appDataDirectory": {
         "title": "Uygulama veri klasörü",
-        "description": "SpeakoFlow'un modellerinizi, geçmişinizi ve ayarlarınızı sakladığı yer."
+        "description": "AetherOS'un modellerinizi, geçmişinizi ve ayarlarınızı sakladığı yer."
       },
       "sourceCode": {
         "title": "Kaynak kodu",
@@ -1530,12 +1530,12 @@
       },
       "license": {
         "title": "Lisans",
-        "description": "SpeakoFlow, MIT Lisansı altında açık kaynaktır ve CJ Pais'in Handy (o da MIT) projesi üzerine kuruludur.",
+        "description": "AetherOS, MIT Lisansı altında açık kaynaktır ve CJ Pais'in Handy (o da MIT) projesi üzerine kuruludur.",
         "button": "Lisansı görüntüle"
       },
       "supportDevelopment": {
         "title": "Geliştirmeyi destekleyin",
-        "description": "SpeakoFlow'u geliştirmeye devam etmemize yardımcı olun",
+        "description": "AetherOS'u geliştirmeye devam etmemize yardımcı olun",
         "button": "Bağış Yap"
       }
     },
@@ -1543,7 +1543,7 @@
       "enable": {
         "title": "Asistan",
         "label": "Asistanı etkinleştir",
-        "description": "SpeakoFlow'u yalnızca dikte için kullanmak istiyorsanız bunu kapatın. Yüzen panel kapatılır ve hiç yüklenmez, kısayolları serbest bırakılır ve kullandığı bellek geri verilir. Flow ile oluştur ve yapay zekâ temizleme çalışmayı sürdürür."
+        "description": "AetherOS'u yalnızca dikte için kullanmak istiyorsanız bunu kapatın. Yüzen panel kapatılır ve hiç yüklenmez, kısayolları serbest bırakılır ve kullandığı bellek geri verilir. Flow ile oluştur ve yapay zekâ temizleme çalışmayı sürdürür."
       },
       "shortcuts": {
         "title": "Kısayollar"
@@ -1582,7 +1582,7 @@
         "deleteModelFailed": "Model silinemedi.",
         "finderSectionTitle": "Daha fazla cihaz içi model",
         "finderTitle": "Hugging Face'e göz at",
-        "finderDescription": "Binlerce GGUF modeli arasında arama yapın ve birini doğrudan SpeakoFlow'a indirin.",
+        "finderDescription": "Binlerce GGUF modeli arasında arama yapın ve birini doğrudan AetherOS'a indirin.",
         "finderAction": "Model bul",
         "huggingFaceTitle": "Modelleriniz",
         "catalogEmpty": "Şu anda önerilen bir yerel model yok."
@@ -1705,7 +1705,7 @@
           "label": "Yakalama zamanı"
         },
         "screenRecording": {
-          "description": "Ekran görüşü, macOS Ekran Kaydı iznine ihtiyaç duyar. İzni Sistem Ayarları'ndan verin, ardından etkili olması için SpeakoFlow'u yeniden başlatın.",
+          "description": "Ekran görüşü, macOS Ekran Kaydı iznine ihtiyaç duyar. İzni Sistem Ayarları'ndan verin, ardından etkili olması için AetherOS'u yeniden başlatın.",
           "grant": "Sistem Ayarları'nı aç"
         }
       },
@@ -1882,7 +1882,7 @@
         "testGpuMoved": "Ekran kartınız örneği bozdu, bu yüzden sessize alındı. Kokoro artık işlemciyi kullanıyor; duymak için yeniden test edin.",
         "testGpuForced": "Ekran kartınız örneği bozdu, bu yüzden sessize alındı. Çalıştığı yer ayarını Otomatik veya İşlemci yapın.",
         "testGpuSuspect": "Örnek bozuk çıktı, bu yüzden sessize alındı. Ekran kartınızı kontrol etmek için yeniden test edin.",
-        "testPhrase": "Merhaba! Bu, SpeakoFlow'un ses çıkışı testidir.",
+        "testPhrase": "Merhaba! Bu, AetherOS'un ses çıkışı testidir.",
         "downloadStart": "Kokoro sesi indiriliyor…",
         "downloadProgress": "Kokoro sesi indiriliyor… %{{progress}}",
         "downloadReady": "Kokoro sesi hazır ✓",
@@ -2079,7 +2079,7 @@
     "list": {
       "title": "Kaydedilen toplantılar",
       "emptyTitle": "Henüz toplantı yok",
-      "emptyHint": "Bir görüşmeden önce kaydı başlatın; SpeakoFlow transkripti kimin konuştuğuna göre ayrılmış olarak saklar.",
+      "emptyHint": "Bir görüşmeden önce kaydı başlatın; AetherOS transkripti kimin konuştuğuna göre ayrılmış olarak saklar.",
       "loadMore": "Daha fazla yükle",
       "speakers_one": "{{count}} konuşmacı",
       "speakers_other": "{{count}} konuşmacı",
@@ -2243,7 +2243,7 @@
   },
   "accessibility": {
     "permissionsRequired": "Erişilebilirlik izinleri gerekli",
-    "permissionsDescription": "SpeakoFlow, transkribe edilen metni yazabilmek için erişilebilirlik izinlerine ihtiyaç duyar.",
+    "permissionsDescription": "AetherOS, transkribe edilen metni yazabilmek için erişilebilirlik izinlerine ihtiyaç duyar.",
     "openSettings": "Sistem Ayarlarını Aç",
     "dismiss": "Yoksay"
   },
@@ -2272,7 +2272,7 @@
   },
   "appLanguage": {
     "title": "Uygulama dili",
-    "description": "SpeakoFlow arayüzünün dilini değiştirin"
+    "description": "AetherOS arayüzünün dilini değiştirin"
   },
   "overlay": {
     "preparing": "Mikrofon hazırlanıyor…",
@@ -2633,7 +2633,7 @@
       "performance": "Performans"
     },
     "about": {
-      "appName": "SpeakoFlow",
+      "appName": "AetherOS",
       "version": "Sürüm {{version}}",
       "project": "Proje",
       "docs": "Belgeler",
@@ -2651,7 +2651,7 @@
     "subtitleTap": "Herhangi bir uygulamada kısayolunuza dokunun, konuşun ve yeniden dokunun. Sözleriniz imlecinizin olduğu yerde görünür.",
     "needsModel": {
       "title": "Dikte etmeye başlamak için bir konuşma modeli seçin.",
-      "description": "SpeakoFlow'un söylediklerinizi yazabilmesi için bir konuşmadan metne modeline ihtiyacı var.",
+      "description": "AetherOS'un söylediklerinizi yazabilmesi için bir konuşmadan metne modeline ihtiyacı var.",
       "action": "Bir model seçin"
     },
     "stats": {
@@ -2727,8 +2727,8 @@
         "open": "Klavye ayarları"
       },
       "linux": {
-        "wayland": "Wayland'de masaüstünüz bu tuşları SpeakoFlow'a yalnızca pencerelerinden biri öndeyken iletir. Bunları her uygulamada kullanmak için sistem ayarlarında kısayol olarak ekleyin.",
-        "noAccess": "SpeakoFlow Keys bu bilgisayarda klavyeyi okuyamıyor, bu yüzden bu kısayollar henüz bir şey yapmıyor.",
+        "wayland": "Wayland'de masaüstünüz bu tuşları AetherOS'a yalnızca pencerelerinden biri öndeyken iletir. Bunları her uygulamada kullanmak için sistem ayarlarında kısayol olarak ekleyin.",
+        "noAccess": "AetherOS Keys bu bilgisayarda klavyeyi okuyamıyor, bu yüzden bu kısayollar henüz bir şey yapmıyor.",
         "setUp": "Kur",
         "where": {
           "gnome": "Ayarlar → Klavye → Kısayolları Görüntüle ve Özelleştir → Özel Kısayollar'ı açın, aşağıdaki her komut için bir tane ekleyin ve istediğiniz tuşlara basın.",
@@ -2736,7 +2736,7 @@
           "other": "Aşağıdaki her komut için masaüstünüzün klavye ayarlarına özel bir kısayol ya da compositor yapılandırmanıza bir bind satırı ekleyin."
         },
         "tapOnly": "Bu şekilde eklenen bir kısayol “Açıp kapatmak için dokun” gibi çalışır: başlatmak için bir kez, durdurmak için tekrar basın.",
-        "access": "Ya da SpeakoFlow Keys'in klavyeyi okumasına izin verin. Bunu bir terminalde çalıştırın, ardından oturumu kapatıp yeniden açın:",
+        "access": "Ya da AetherOS Keys'in klavyeyi okumasına izin verin. Bunu bir terminalde çalıştırın, ardından oturumu kapatıp yeniden açın:",
         "copy": "Kopyala",
         "copied": "Kopyalandı"
       }
@@ -2766,7 +2766,7 @@
     }
   },
   "speechUpdate": {
-    "title": "{{model}}, SpeakoFlow'un artık içermediği eski bir motor kullanıyordu.",
+    "title": "{{model}}, AetherOS'un artık içermediği eski bir motor kullanıyordu.",
     "newVersion": "Yeni sürümü {{model}}.",
     "ready": "{{model}} indirildi ve hazır.",
     "noVersion": "Dikte etmeye devam etmek için başka bir model seçin.",
@@ -2775,12 +2775,12 @@
     "retry": "Tekrar dene",
     "chooseAnother": "Başka bir model seç",
     "progressLabel": "Yeni sürüm indiriliyor",
-    "dialogTitle": "SpeakoFlow'un yeni bir konuşma motoru var",
+    "dialogTitle": "AetherOS'un yeni bir konuşma motoru var",
     "dialogBody": "Daha hızlı ve daha kararlı, bu yüzden daha az sorunla karşılaşacaksınız. {{model}} eski motorda çalışıyordu ve çalışmaya devam etmesi için yeni sürümüne ihtiyacı var.",
     "later": "Daha sonra"
   },
   "modelsHub": {
-    "description": "SpeakoFlow'daki her işi sizin seçtiğiniz bir model yapar. Gizlilik için bu bilgisayarda, hız için bulutta çalıştırın.",
+    "description": "AetherOS'daki her işi sizin seçtiğiniz bir model yapar. Gizlilik için bu bilgisayarda, hız için bulutta çalıştırın.",
     "addLocal": "Model dosyası ekle",
     "privacyNote": "Bu bilgisayardaki modeller sesinizi veya metninizi hiçbir yere göndermez. Bulut modelleri, API anahtarınızı kullanarak bunları seçtiğiniz sağlayıcıya gönderir.",
     "inUse": "Kullanımda",
@@ -2940,12 +2940,12 @@
     "shortcutRow": "Kısayol"
   },
   "dictionary": {
-    "description": "SpeakoFlow'a kullandığınız adları ve terimleri öğretin, daha uzun metne dönüşen kısaltmalar tanımlayın.",
+    "description": "AetherOS'a kullandığınız adları ve terimleri öğretin, daha uzun metne dönüşen kısaltmalar tanımlayın.",
     "words": {
       "title": "Kelimeleriniz",
-      "description": "SpeakoFlow'un her zaman doğru yazması gereken adlar, jargon ve yazımlar.",
+      "description": "AetherOS'un her zaman doğru yazması gereken adlar, jargon ve yazımlar.",
       "placeholder": "Bir ad, terim veya yazım ekleyin…",
-      "empty": "Burada henüz bir şey yok. SpeakoFlow'un sürekli yanlış yazdığı kelimeleri ekleyin."
+      "empty": "Burada henüz bir şey yok. AetherOS'un sürekli yanlış yazdığı kelimeleri ekleyin."
     },
     "replacements": {
       "title": "Değiştirmeler",
@@ -3331,7 +3331,7 @@
     "or": "veya",
     "changeOther": "{{name}} kısayolunun diğer tuşlarını değiştir",
     "pressKeysOrButton": "Tuşlara veya bir fare düğmesine basın…",
-    "mouseNeedsKeysEngine": "Fare düğmeleri SpeakoFlow Keys klavye altyapısını gerektirir (Ayarlar → Gelişmiş → Deneysel).",
+    "mouseNeedsKeysEngine": "Fare düğmeleri AetherOS Keys klavye altyapısını gerektirir (Ayarlar → Gelişmiş → Deneysel).",
     "mouse": {
       "middle": "Orta fare düğmesi",
       "back": "Fare Geri düğmesi",
@@ -3410,7 +3410,7 @@
     }
   },
   "insights": {
-    "about": "SpeakoFlow'u nasıl kullandığınız, bu bilgisayarda sayılır.",
+    "about": "AetherOS'u nasıl kullandığınız, bu bilgisayarda sayılır.",
     "nothingYet": "Dikte ettiğinizde, asistana sorduğunuzda ya da bir toplantı kaydettiğinizde istatistikleriniz görünür.",
     "goHome": "Kısayolları göster",
     "figures": {
@@ -3470,7 +3470,7 @@
     },
     "share": {
       "button": "Paylaş",
-      "nothingYet": "SpeakoFlow'u kullanmaya başladığınızda paylaşacak bir şeyiniz olur.",
+      "nothingYet": "AetherOS'u kullanmaya başladığınızda paylaşacak bir şeyiniz olur.",
       "title": "İstatistiklerinizi paylaşın",
       "private": "Bu bilgisayarda oluşturulur. Hiçbir şey yüklenmez.",
       "size": "Boyut",
@@ -3501,13 +3501,13 @@
       "openSite": "{{site}}’ı aç",
       "openFailed": "{{site}} açılamadı",
       "more": "Diğer uygulamalar",
-      "sheetTitle": "SpeakoFlow istatistiklerim",
+      "sheetTitle": "AetherOS istatistiklerim",
       "shareFailed": "Paylaşım penceresi açılamadı",
       "drawFailed": "Kartlar çizilemedi. Bunu kapatıp tekrar deneyin.",
       "tagline": "Ücretsiz · Açık kaynak · Çevrimdışı çalışır",
       "cards": {
         "highlights": {
-          "title": "SpeakoFlow özetim",
+          "title": "AetherOS özetim",
           "words_one": "konuşulan kelime",
           "words_other": "konuşulan kelime",
           "streak_one": "günlük seri",
@@ -3570,12 +3570,12 @@
         }
       },
       "post": {
-        "dictation_one": "SpeakoFlow sayesinde {{formatted}} kelimeyi bilgisayarıma yazmak yerine söyledim.",
-        "dictation_other": "SpeakoFlow sayesinde {{formatted}} kelimeyi bilgisayarıma yazmak yerine söyledim.",
-        "asks_one": "Sekme değiştirmeden SpeakoFlow'un asistanına {{formatted}} soru sordum.",
-        "asks_other": "Sekme değiştirmeden SpeakoFlow'un asistanına {{formatted}} soru sordum.",
-        "meetings_one": "SpeakoFlow {{formatted}} toplantımı kaydetti ve notlarını benim yerime yazdı.",
-        "meetings_other": "SpeakoFlow {{formatted}} toplantımı kaydetti ve notlarını benim yerime yazdı."
+        "dictation_one": "AetherOS sayesinde {{formatted}} kelimeyi bilgisayarıma yazmak yerine söyledim.",
+        "dictation_other": "AetherOS sayesinde {{formatted}} kelimeyi bilgisayarıma yazmak yerine söyledim.",
+        "asks_one": "Sekme değiştirmeden AetherOS'un asistanına {{formatted}} soru sordum.",
+        "asks_other": "Sekme değiştirmeden AetherOS'un asistanına {{formatted}} soru sordum.",
+        "meetings_one": "AetherOS {{formatted}} toplantımı kaydetti ve notlarını benim yerime yazdı.",
+        "meetings_other": "AetherOS {{formatted}} toplantımı kaydetti ve notlarını benim yerime yazdı."
       }
     }
   },
@@ -3583,11 +3583,11 @@
     "restored": "Ayarlarınız bozulmuştu ve bir yedekten geri yüklendi.",
     "restoredDescription": "Son değişiklikler eksik olabilir.",
     "unrecoverableTitle": "Ayarlarınız kurtarılamadı",
-    "unrecoverableDescription": "SpeakoFlow varsayılan ayarlarla başlatıldı. Bozuk dosya {{file}} adıyla saklandı.",
+    "unrecoverableDescription": "AetherOS varsayılan ayarlarla başlatıldı. Bozuk dosya {{file}} adıyla saklandı.",
     "notSavingTitle": "Ayar değişiklikleri kaydedilmeyecek",
-    "notSavingDescription": "Ayar dosyası okunamadığı için olduğu gibi bırakıldı. Tekrar denemek için SpeakoFlow'u yeniden başlatın.",
+    "notSavingDescription": "Ayar dosyası okunamadığı için olduğu gibi bırakıldı. Tekrar denemek için AetherOS'u yeniden başlatın.",
     "saveFailingTitle": "Ayarlar kaydedilmiyor",
-    "saveFailingDescription": "Son değişiklikleriniz henüz kaydedilmedi. SpeakoFlow denemeye devam edecek.",
+    "saveFailingDescription": "Son değişiklikleriniz henüz kaydedilmedi. AetherOS denemeye devam edecek.",
     "dismiss": "Kapat"
   }
 }

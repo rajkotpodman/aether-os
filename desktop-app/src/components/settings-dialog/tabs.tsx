@@ -227,7 +227,7 @@ export const AudioTab: React.FC = () => {
         <AlwaysOnMicrophone descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>
 
-      {/* Playback that is not SpeakoFlow's own: what a recording does to it. */}
+      {/* Playback that is not AetherOS's own: what a recording does to it. */}
       <SettingsGroup
         title={t("settingsDialog.audio.otherAudio")}
         description={t("settingsDialog.audio.otherAudioHint")}

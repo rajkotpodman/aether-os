@@ -1,6 +1,6 @@
 # Tools, Providers & Runtime Modes
 
-SpeakoFlow (`v0.3.0`) keeps RAM usage low on 8 GB Windows laptops by avoiding heavy permanent child processes and attaching only the tools, prompts, and providers needed for the current task.
+AetherOS (`v0.3.0`) keeps RAM usage low on 8 GB Windows laptops by avoiding heavy permanent child processes and attaching only the tools, prompts, and providers needed for the current task.
 
 ---
 
@@ -44,7 +44,7 @@ Blocked system directories: `C:\Windows`, `C:\Program Files`, `C:\Program Files 
 
 ## 4. Multi-Provider Web Search (`Assistant → Screen Vision & Search`)
 
-Instead of relying on a single web search backend, SpeakoFlow `v0.3.0` lets you enable and configure any of the following providers directly in the **Assistant** tab:
+Instead of relying on a single web search backend, AetherOS `v0.3.0` lets you enable and configure any of the following providers directly in the **Assistant** tab:
 
 - **TinyFish**
 - **Serper**
@@ -53,10 +53,6 @@ Instead of relying on a single web search backend, SpeakoFlow `v0.3.0` lets you 
 - **Exa**
 - **SerpAPI**
 - **Firecrawl** (`ai-brain/ai_brain/tools_web.py` with SSRF/private-IP blocking)
-
-<p align="center">
-  <img src="../screenshot/Screenshot%20(90).png" alt="Screen Vision and Multi-Provider Web Search" width="85%" />
-</p>
 
 ---
 

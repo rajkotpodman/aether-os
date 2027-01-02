@@ -12,8 +12,8 @@ const model = (overrides: Partial<ModelInfo>): ModelInfo =>
 
 const models = [
   model({
-    id: "speakoflow-mini",
-    name: "SpeakoFlow Mini",
+    id: "aetheros-mini",
+    name: "AetherOS Mini",
     is_cleanup_specialist: true,
   }),
   model({ id: "gemma-3-1b", name: "Gemma 3 1B" }),
@@ -41,8 +41,8 @@ const stored = (providerId: string, modelId: string) =>
 
 describe("findCleanupSpecialist", () => {
   test("a catalog fine-tune is found with its entry", () => {
-    const found = findCleanupSpecialist(null, models, ready("speakoflow-mini"));
-    expect(found?.model?.name).toBe("SpeakoFlow Mini");
+    const found = findCleanupSpecialist(null, models, ready("aetheros-mini"));
+    expect(found?.model?.name).toBe("AetherOS Mini");
   });
 
   test("the catalog flag counts even when the name does not say so", () => {
@@ -55,10 +55,10 @@ describe("findCleanupSpecialist", () => {
     const found = findCleanupSpecialist(
       null,
       models,
-      ready("hf.co/someone/SpeakoFlow-Mini-GGUF:Q8_0"),
+      ready("hf.co/someone/AetherOS-Mini-GGUF:Q8_0"),
     );
     expect(found).toEqual({
-      modelId: "hf.co/someone/SpeakoFlow-Mini-GGUF:Q8_0",
+      modelId: "hf.co/someone/AetherOS-Mini-GGUF:Q8_0",
       model: null,
     });
   });
@@ -72,7 +72,7 @@ describe("findCleanupSpecialist", () => {
     // selection is not what runs.
     expect(
       findCleanupSpecialist(
-        stored("builtin", "speakoflow-mini"),
+        stored("builtin", "aetheros-mini"),
         models,
         ready("gemma-3-1b"),
       ),
@@ -89,11 +89,11 @@ describe("findCleanupSpecialist", () => {
     };
     expect(
       findCleanupSpecialist(
-        stored("builtin", "speakoflow-mini"),
+        stored("builtin", "aetheros-mini"),
         models,
         unavailable,
       )?.modelId,
-    ).toBe("speakoflow-mini");
+    ).toBe("aetheros-mini");
     expect(findCleanupSpecialist(null, models, null)).toBeNull();
   });
 });

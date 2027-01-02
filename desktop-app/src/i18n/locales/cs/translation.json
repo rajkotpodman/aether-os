@@ -35,10 +35,10 @@
     "downloading": "Stahování… {{progress}} %",
     "downloadingUnknown": "Stahování…",
     "installing": "Instalace…",
-    "reopening": "SpeakoFlow se zavře, nainstaluje aktualizaci a za několik sekund se znovu otevře.",
+    "reopening": "AetherOS se zavře, nainstaluje aktualizaci a za několik sekund se znovu otevře.",
     "updatedTo": "Aktualizováno na verzi {{version}}",
     "restart": "Restartovat",
-    "readyToRestart": "Aktualizace je nainstalovaná. Restartujte SpeakoFlow, abyste ji mohli začít používat.",
+    "readyToRestart": "Aktualizace je nainstalovaná. Restartujte AetherOS, abyste ji mohli začít používat.",
     "installFailed": "Aktualizace se nenainstalovala. Můžete to zkusit znovu, nebo si stáhnout instalační program a spustit ho sami.",
     "downloadFailed": "Stahování se nedokončilo. Zkontrolujte připojení a zkuste to znovu.",
     "downloadInstaller": "Stáhnout instalační program",
@@ -49,13 +49,13 @@
     "showInFolder": "Zobrazit ve složce",
     "viewRelease": "Zobrazit na GitHubu",
     "hint": {
-      "windows": "SpeakoFlow se zavře, nainstaluje aktualizaci a znovu se otevře. Nic dalšího nemusíte klikat.",
-      "macos": "SpeakoFlow se restartuje v nové verzi. macOS vás pak možná znovu požádá o povolení mikrofonu a zpřístupnění.",
-      "linux": "SpeakoFlow se restartuje v nové verzi. Instalace z balíčku .deb si nejdřív vyžádá vaše heslo."
+      "windows": "AetherOS se zavře, nainstaluje aktualizaci a znovu se otevře. Nic dalšího nemusíte klikat.",
+      "macos": "AetherOS se restartuje v nové verzi. macOS vás pak možná znovu požádá o povolení mikrofonu a zpřístupnění.",
+      "linux": "AetherOS se restartuje v nové verzi. Instalace z balíčku .deb si nejdřív vyžádá vaše heslo."
     },
     "modes": {
       "portable": "Toto je přenosná verze, která se nedokáže sama nahradit. Stáhněte novou verzi a zkopírujte do ní svou složku Data.",
-      "packageManager": "SpeakoFlow nainstaloval váš správce balíčků, takže ho aktualizujte tam, například příkazem yay -Syu speakoflow-bin.",
+      "packageManager": "AetherOS nainstaloval váš správce balíčků, takže ho aktualizujte tam, například příkazem yay -Syu aetheros-bin.",
       "download": "Tato kopie se nedokáže aktualizovat na místě. Stáhněte instalační program a spusťte ho, abyste získali novou verzi."
     },
     "pill": {
@@ -70,7 +70,7 @@
   "feedback": {
     "button": "Poslat zpětnou vazbu",
     "title": "Poslat zpětnou vazbu",
-    "description": "Každou zprávu čtu osobně, takže pište, jak vám to přijde pod ruku. Děkuji, že pomáháte SpeakoFlow vylepšovat.",
+    "description": "Každou zprávu čtu osobně, takže pište, jak vám to přijde pod ruku. Děkuji, že pomáháte AetherOS vylepšovat.",
     "kind": {
       "label": "Druh zpětné vazby",
       "bug": "Chyba",
@@ -79,7 +79,7 @@
     },
     "placeholder": {
       "bug": "Co se stalo a co jste místo toho očekávali?",
-      "idea": "Co by vám SpeakoFlow vylepšilo?",
+      "idea": "Co by vám AetherOS vylepšilo?",
       "question": "Co byste chtěli vědět?"
     },
     "messageLabel": "Zpráva",
@@ -161,10 +161,10 @@
       "retry": "Zkusit znovu"
     },
     "tour": {
-      "features": "Co SpeakoFlow umí",
+      "features": "Co AetherOS umí",
       "count": "{{current}} z {{total}}",
       "next": "Další",
-      "finish": "Otevřít SpeakoFlow",
+      "finish": "Otevřít AetherOS",
       "tabs": {
         "dictate": "Diktování",
         "ask": "Asistent",
@@ -242,7 +242,7 @@
       "ready": "Připraveno"
     },
     "speechToText": {
-      "title": "Jak vás má SpeakoFlow slyšet?",
+      "title": "Jak vás má AetherOS slyšet?",
       "subtitle": "Tohle převádí váš hlas na text, přímo na vašem počítači. Vyberte si jeden, kdykoli jej můžete změnit.",
       "cards": {
         "fast": {
@@ -287,7 +287,7 @@
       "downloadStarted": "Váš model se stahuje na pozadí."
     },
     "cleanup": {
-      "cardTitle": "SpeakoFlow Mini",
+      "cardTitle": "AetherOS Mini",
       "cardDescription": "Použije vyslovené úpravy jako “new paragraph” nebo “scratch that”. Pouze v angličtině.",
       "pill": "Vyčistí vaše diktování",
       "recommendedForDictation": "Doporučeno pro diktování",
@@ -307,7 +307,7 @@
       "downloadingVoice": "Váš hlasový model přistává. Hotovo {{percentage}}%.",
       "downloadingGeneric": "Stále se stahuje. Hotovo {{percentage}}%.",
       "signOff": "A to je vše. Jděte něco říct.",
-      "openApp": "Otevřít SpeakoFlow"
+      "openApp": "Otevřít AetherOS"
     },
     "errors": {
       "selectModel": "Tento model se nepodařilo vybrat. Zkuste to prosím znovu.",
@@ -439,7 +439,7 @@
     },
     "permissions": {
       "title": "Vyžadována oprávnění",
-      "description": "SpeakoFlow potřebuje několik oprávnění pro správné fungování.",
+      "description": "AetherOS potřebuje několik oprávnění pro správné fungování.",
       "microphone": {
         "title": "Přístup k mikrofonu",
         "description": "Potřebný pro zachycení vašeho hlasu k přepisu."
@@ -449,7 +449,7 @@
         "description": "Potřebný pro psaní přepsaného textu do vašich aplikací.",
         "stuckHint": "Už je zapnuto v Nastavení systému? Po aktualizaci si macOS může ponechat oprávnění, které už této verzi neodpovídá.",
         "reset": "Obnovit oprávnění",
-        "resetDone": "Teď v Nastavení systému znovu zapněte SpeakoFlow."
+        "resetDone": "Teď v Nastavení systému znovu zapněte AetherOS."
       },
       "grant": "Udělit oprávnění",
       "granted": "Uděleno",
@@ -458,7 +458,7 @@
       "errors": {
         "checkFailed": "Nepodařilo se zkontrolovat oprávnění. Zkuste to prosím znovu.",
         "requestFailed": "Nepodařilo se požádat o oprávnění. Zkuste to prosím znovu.",
-        "resetFailed": "Oprávnění se nepodařilo obnovit. Odeberte SpeakoFlow ze seznamu Zpřístupnění a přidejte ho znovu."
+        "resetFailed": "Oprávnění se nepodařilo obnovit. Odeberte AetherOS ze seznamu Zpřístupnění a přidejte ho znovu."
       }
     },
     "frame": {
@@ -688,7 +688,7 @@
       },
       "handsFree": {
         "unavailableKeys": "Funguje, když je diktování jen z modifikačních kláves, třeba Ctrl + Win. S {{keys}} raději vypněte „Držet pro mluvení“: každé diktování pak běží, dokud znovu nestisknete klávesy.",
-        "unavailableEngine": "Vyžaduje klávesnicový modul SpeakoFlow Keys ({{where}}). Nebo vypněte „Držet pro mluvení“: každé diktování pak běží, dokud znovu nestisknete klávesy.",
+        "unavailableEngine": "Vyžaduje klávesnicový modul AetherOS Keys ({{where}}). Nebo vypněte „Držet pro mluvení“: každé diktování pak běží, dokud znovu nestisknete klávesy.",
         "taken": "{{name}} už používá {{keys}}, takže tato klávesa nic nedělá, dokud se jedno z nich nezmění.",
         "needsKey": "Vyberte jednu klávesu, například mezerník nebo Enter. Samotná modifikační klávesa nemůže být klávesou pro režim bez držení.",
         "pressKey": "Stiskněte klávesu…",
@@ -745,9 +745,9 @@
       "clearSearch": "Vymazat hledání",
       "noSearchResults": "Žádné modely s názvem „{{query}}“.",
       "olderHint": "Starší formát. {{model}} ({{size}}) je novější verze tohoto modelu.",
-      "retiredHint": "Používá starší jádro, které SpeakoFlow už neobsahuje. Stáhněte místo něj {{model}} ({{size}}).",
+      "retiredHint": "Používá starší jádro, které AetherOS už neobsahuje. Stáhněte místo něj {{model}} ({{size}}).",
       "retired": {
-        "notice": "Tyto modely používaly starší jádro, které SpeakoFlow už neobsahuje.",
+        "notice": "Tyto modely používaly starší jádro, které AetherOS už neobsahuje.",
         "newVersion": "Nová verze: {{model}} · {{size}}",
         "getNewVersion": "Stáhnout novou verzi",
         "useNewVersion": "Použít novou verzi",
@@ -814,7 +814,7 @@
         "rescanDone_few": "Nalezeny {{count}} místní modely.",
         "rescanDone_many": "Nalezeno {{count}} místního modelu.",
         "rescanDone_other": "Nalezeno {{count}} místních modelů.",
-        "footnote": "Připojené složky se znovu prohledají při spuštění SpeakoFlow, takže modely, které do nich přidáte později, se objeví samy. Odpojení složky nebo odebrání modelu ho odstraní jen z tohoto seznamu — vaše soubory zůstanou tam, kde jsou.",
+        "footnote": "Připojené složky se znovu prohledají při spuštění AetherOS, takže modely, které do nich přidáte později, se objeví samy. Odpojení složky nebo odebrání modelu ho odstraní jen z tohoto seznamu — vaše soubory zůstanou tam, kde jsou.",
         "removeTitle": "Odebrat ze seznamu?",
         "removeConfirm": "Odebrat „{{modelName}}“ ze seznamu modelů?\n\nSamotný soubor zůstane tam, kde je:\n{{path}}",
         "missingBadge": "Soubor chybí",
@@ -904,7 +904,7 @@
         "label": "Tlačítka myši jako zkratky",
         "description": "Použijte prostřední tlačítko myši nebo tlačítka Zpět a Vpřed jako zkratku: klikněte na klávesy zkratky a pak stiskněte tlačítko. Dokud je zkratkou, tlačítko nedělá nic jiného.",
         "linux": "V Linuxu funguje jen prostřední tlačítko.",
-        "needsEngine": "Vyžaduje implementaci klávesnice SpeakoFlow Keys."
+        "needsEngine": "Vyžaduje implementaci klávesnice AetherOS Keys."
       },
       "longFormChunking": {
         "title": "Rozdělovat dlouhé nahrávky",
@@ -922,11 +922,11 @@
       },
       "autostart": {
         "label": "Spouštět při startu",
-        "description": "Automaticky otevřít SpeakoFlow po přihlášení."
+        "description": "Automaticky otevřít AetherOS po přihlášení."
       },
       "showTrayIcon": {
         "label": "Zobrazit ikonu v systémové liště",
-        "description": "Ponechat SpeakoFlow v systémové liště."
+        "description": "Ponechat AetherOS v systémové liště."
       },
       "trayIconColor": {
         "label": "Barevná ikona v systémové liště",
@@ -934,7 +934,7 @@
       },
       "closeBehavior": {
         "label": "Ukončit aplikaci při zavření okna",
-        "description": "Když je vypnuto, zavřením okna zůstane SpeakoFlow běžet v systémové liště a vaše zkratky dál fungují. Když je zapnuto, zavřením okna se aplikace úplně ukončí."
+        "description": "Když je vypnuto, zavřením okna zůstane AetherOS běžet v systémové liště a vaše zkratky dál fungují. Když je zapnuto, zavřením okna se aplikace úplně ukončí."
       },
       "overlayStyle": {
         "title": "Překryv",
@@ -1028,8 +1028,8 @@
       },
       "customWords": {
         "title": "Vlastní slova",
-        "description": "Jména, produkty a fráze, které má SpeakoFlow psát po vašem.",
-        "info": "Příklad: přidejte „Kokoro“, pokud SpeakoFlow napíše „Coco row“.",
+        "description": "Jména, produkty a fráze, které má AetherOS psát po vašem.",
+        "info": "Příklad: přidejte „Kokoro“, pokud AetherOS napíše „Coco row“.",
         "placeholder": "Přidejte jméno, termín nebo krátkou frázi",
         "add": "Přidat",
         "empty": "Zatím žádná vlastní slova.",
@@ -1038,7 +1038,7 @@
       },
       "autoLearn": {
         "label": "Učit se slova, která opravím",
-        "description": "Zapamatuje si váš pravopis, když opravíte slovo, které SpeakoFlow napsal špatně.",
+        "description": "Zapamatuje si váš pravopis, když opravíte slovo, které AetherOS napsal špatně.",
         "info": "Čte jen pole, do kterého právě psal, a to asi minutu. Nic se nenahrává a každé slovo, které se naučí, je uvedené tady.",
         "unsupported": "Učení z oprav je zatím dostupné jen ve Windows. Slova můžete dál přidávat ručně výše.",
         "learnedTitle": "Naučeno z vašich oprav",
@@ -1052,7 +1052,7 @@
         "title": "Náhrady textu",
         "description": "Nahraďte v přepisu určitou frázi textem, který používáte často. Příklad: z „můj e-mail“ se stane „alex@example.com“.",
         "rulesTitle": "Pravidla náhrad",
-        "rulesHint": "Určete, co SpeakoFlow slyší a co má vložit.",
+        "rulesHint": "Určete, co AetherOS slyší a co má vložit.",
         "empty": "Vytvořte pravidlo pro frázi, kterou často říkáte.",
         "addFirst": "Vytvořit první pravidlo",
         "addRule": "Přidat náhradu",
@@ -1318,7 +1318,7 @@
         },
         "model": {
           "emptyTitle": "Zatím žádný model pro čištění",
-          "emptyDescription": "SpeakoFlow Mini je malé stažení vytvořené právě pro tohle.",
+          "emptyDescription": "AetherOS Mini je malé stažení vytvořené právě pro tohle.",
           "choose": "Vybrat model",
           "tunedBadge": "Vyladěn na čištění"
         },
@@ -1326,7 +1326,7 @@
           "title": "Vyberte si model pro čištění",
           "description": "Čištění se spustí po každém diktování, takže rychlost je důležitější než velikost. Vše běží offline.",
           "recommendedTitle": "Doporučeno pro čištění",
-          "recommendedDescription": "SpeakoFlow Mini je vytrénovaný právě na tuhle jednu úlohu a zvládá ji lépe než mnohem větší modely."
+          "recommendedDescription": "AetherOS Mini je vytrénovaný právě na tuhle jednu úlohu a zvládá ji lépe než mnohem větší modely."
         },
         "promptGroupTitle": "Instrukce pro čištění",
         "tunedModelNotice": "Tento model je doladěný na čištění anglického diktování, takže funguje nejlépe s doporučeným promptem a bez stylu.",
@@ -1432,7 +1432,7 @@
       },
       "updateChecks": {
         "label": "Automaticky kontrolovat aktualizace",
-        "description": "Hledá novou verzi při spuštění SpeakoFlow a každých 12 hodin. Ručně můžete zkontrolovat kdykoli."
+        "description": "Hledá novou verzi při spuštění AetherOS a každých 12 hodin. Ručně můžete zkontrolovat kdykoli."
       },
       "soundTheme": {
         "label": "Zvukový motiv",
@@ -1494,7 +1494,7 @@
       "smartSpacing": {
         "label": "Chytré mezery",
         "description": "Přizpůsobí každý diktát textu, který už v poli je, takže můžete přestat a pokračovat, aniž by se slova slila.",
-        "info": "Před vložením se SpeakoFlow podívá na několik znaků kolem kurzoru a mezeru přidá jen tam, kde je potřeba. Když aplikace svůj text skrývá, použije místo toho svůj poslední diktát. Nic se neukládá ani nikam neodesílá. V macOS se používá oprávnění Zpřístupnění, které SpeakoFlow už má. V Linuxu sdílejí aplikace Chrome, Electron a Qt svůj text jen tehdy, když je v prostředí zapnuté zpřístupnění."
+        "info": "Před vložením se AetherOS podívá na několik znaků kolem kurzoru a mezeru přidá jen tam, kde je potřeba. Když aplikace svůj text skrývá, použije místo toho svůj poslední diktát. Nic se neukládá ani nikam neodesílá. V macOS se používá oprávnění Zpřístupnění, které AetherOS už má. V Linuxu sdílejí aplikace Chrome, Electron a Qt svůj text jen tehdy, když je v prostředí zapnuté zpřístupnění."
       },
       "smartSpacingFixCase": {
         "label": "Opravovat velká písmena",
@@ -1502,7 +1502,7 @@
       },
       "smartSpacingJoin": {
         "label": "Spojovat přerušené věty",
-        "description": "Odstraní tečku, kterou SpeakoFlow přidal, když jste se zastavili uprostřed věty, například „I went to the.“"
+        "description": "Odstraní tečku, kterou AetherOS přidal, když jste se zastavili uprostřed věty, například „I went to the.“"
       },
       "keyboardImplementation": {
         "title": "Implementace klávesnice",
@@ -1539,7 +1539,7 @@
       },
       "appDataDirectory": {
         "title": "Složka dat aplikace",
-        "description": "Kam SpeakoFlow ukládá vaše modely, historii a nastavení."
+        "description": "Kam AetherOS ukládá vaše modely, historii a nastavení."
       },
       "sourceCode": {
         "title": "Zdrojový kód",
@@ -1548,12 +1548,12 @@
       },
       "license": {
         "title": "Licence",
-        "description": "SpeakoFlow je open source pod licencí MIT a staví na projektu Handy (také MIT) od CJ Paise.",
+        "description": "AetherOS je open source pod licencí MIT a staví na projektu Handy (také MIT) od CJ Paise.",
         "button": "Zobrazit licenci"
       },
       "supportDevelopment": {
         "title": "Podpořte vývoj",
-        "description": "Pomozte nám dál vyvíjet SpeakoFlow",
+        "description": "Pomozte nám dál vyvíjet AetherOS",
         "button": "Přispět"
       }
     },
@@ -1561,7 +1561,7 @@
       "enable": {
         "title": "Asistent",
         "label": "Zapnout asistenta",
-        "description": "Vypnutím necháte ze SpeakoFlow jen diktování. Plovoucí panel se zavře a už se nenačte, jeho zkratky se uvolní a paměť, kterou zabírá, se vrátí. Generovat s Flow a čištění pomocí AI fungují dál."
+        "description": "Vypnutím necháte ze AetherOS jen diktování. Plovoucí panel se zavře a už se nenačte, jeho zkratky se uvolní a paměť, kterou zabírá, se vrátí. Generovat s Flow a čištění pomocí AI fungují dál."
       },
       "shortcuts": {
         "title": "Zkratky"
@@ -1600,7 +1600,7 @@
         "deleteModelFailed": "Model se nepodařilo smazat.",
         "finderSectionTitle": "Další modely na zařízení",
         "finderTitle": "Procházet Hugging Face",
-        "finderDescription": "Prohledejte tisíce modelů GGUF a stáhněte si jeden přímo do SpeakoFlow.",
+        "finderDescription": "Prohledejte tisíce modelů GGUF a stáhněte si jeden přímo do AetherOS.",
         "finderAction": "Najít model",
         "huggingFaceTitle": "Vaše modely",
         "catalogEmpty": "Právě teď nejsou dostupné žádné doporučené místní modely."
@@ -1723,7 +1723,7 @@
           "label": "Kdy snímat"
         },
         "screenRecording": {
-          "description": "Zobrazení obrazovky vyžaduje na macOS oprávnění k nahrávání obrazovky. Udělte ho v Nastavení systému a pak SpeakoFlow restartujte, aby se změna projevila.",
+          "description": "Zobrazení obrazovky vyžaduje na macOS oprávnění k nahrávání obrazovky. Udělte ho v Nastavení systému a pak AetherOS restartujte, aby se změna projevila.",
           "grant": "Otevřít Nastavení systému"
         }
       },
@@ -1900,7 +1900,7 @@
         "testGpuMoved": "Grafická karta ukázku zkreslila, takže byla ztlumena. Kokoro teď používá procesor, otestujte to znovu a uslyšíte ho.",
         "testGpuForced": "Grafická karta ukázku zkreslila, takže byla ztlumena. Nastavte Běží na na Automaticky nebo Procesoru.",
         "testGpuSuspect": "Ukázka vyšla zkreslená, takže byla ztlumena. Otestujte to znovu a ověřte grafickou kartu.",
-        "testPhrase": "Ahoj! Toto je test hlasového výstupu SpeakoFlow.",
+        "testPhrase": "Ahoj! Toto je test hlasového výstupu AetherOS.",
         "downloadStart": "Stahuji hlas Kokoro…",
         "downloadProgress": "Stahuji hlas Kokoro… {{progress}}%",
         "downloadReady": "Hlas Kokoro je připravený ✓",
@@ -2097,7 +2097,7 @@
     "list": {
       "title": "Nahrané schůzky",
       "emptyTitle": "Zatím žádné schůzky",
-      "emptyHint": "Před hovorem spusťte nahrávání a SpeakoFlow uchová přepis rozdělený podle toho, kdo mluvil.",
+      "emptyHint": "Před hovorem spusťte nahrávání a AetherOS uchová přepis rozdělený podle toho, kdo mluvil.",
       "loadMore": "Načíst další",
       "speakers_one": "{{count}} mluvčí",
       "speakers_few": "{{count}} mluvčí",
@@ -2267,7 +2267,7 @@
   },
   "accessibility": {
     "permissionsRequired": "Vyžadována oprávnění usnadnění přístupu",
-    "permissionsDescription": "SpeakoFlow potřebuje oprávnění usnadnění přístupu, aby mohlo psát přepsaný text.",
+    "permissionsDescription": "AetherOS potřebuje oprávnění usnadnění přístupu, aby mohlo psát přepsaný text.",
     "openSettings": "Otevřít Nastavení systému",
     "dismiss": "Zavřít"
   },
@@ -2296,7 +2296,7 @@
   },
   "appLanguage": {
     "title": "Jazyk aplikace",
-    "description": "Změňte jazyk rozhraní SpeakoFlow"
+    "description": "Změňte jazyk rozhraní AetherOS"
   },
   "overlay": {
     "preparing": "Připravuji mikrofon…",
@@ -2669,7 +2669,7 @@
       "performance": "Výkon"
     },
     "about": {
-      "appName": "SpeakoFlow",
+      "appName": "AetherOS",
       "version": "Verze {{version}}",
       "project": "Projekt",
       "docs": "Dokumentace",
@@ -2687,7 +2687,7 @@
     "subtitleTap": "V jakékoli aplikaci stiskněte zkratku, mluvte a stiskněte ji znovu. Vaše slova se objeví tam, kde je kurzor.",
     "needsModel": {
       "title": "Pro diktování vyberte model pro přepis.",
-      "description": "SpeakoFlow potřebuje model převodu řeči na text, než bude moct psát, co říkáte.",
+      "description": "AetherOS potřebuje model převodu řeči na text, než bude moct psát, co říkáte.",
       "action": "Vybrat model"
     },
     "stats": {
@@ -2769,8 +2769,8 @@
         "open": "Nastavení klávesnice"
       },
       "linux": {
-        "wayland": "Ve Waylandu předává pracovní prostředí tyto klávesy aplikaci SpeakoFlow jen tehdy, když je některé z jejích oken vpředu. Chcete-li je používat v každé aplikaci, přidejte je jako zkratky v nastavení systému.",
-        "noAccess": "SpeakoFlow Keys na tomto počítači nemůže číst klávesnici, takže tyto zkratky zatím nic nedělají.",
+        "wayland": "Ve Waylandu předává pracovní prostředí tyto klávesy aplikaci AetherOS jen tehdy, když je některé z jejích oken vpředu. Chcete-li je používat v každé aplikaci, přidejte je jako zkratky v nastavení systému.",
+        "noAccess": "AetherOS Keys na tomto počítači nemůže číst klávesnici, takže tyto zkratky zatím nic nedělají.",
         "setUp": "Nastavit",
         "where": {
           "gnome": "Otevřete Nastavení → Klávesnice → Zobrazit a přizpůsobit klávesové zkratky → Vlastní zkratky, přidejte jednu pro každý příkaz níže a stiskněte požadované klávesy.",
@@ -2778,7 +2778,7 @@
           "other": "Pro každý příkaz níže přidejte vlastní zkratku v nastavení klávesnice svého prostředí, nebo řádek bind v konfiguraci kompozitoru."
         },
         "tapOnly": "Takto přidaná zkratka funguje jako „Stiskem zapnout/vypnout“: jedním stiskem začnete, dalším skončíte.",
-        "access": "Nebo povolte SpeakoFlow Keys číst klávesnici. Spusťte toto v terminálu a pak se odhlaste a znovu přihlaste:",
+        "access": "Nebo povolte AetherOS Keys číst klávesnici. Spusťte toto v terminálu a pak se odhlaste a znovu přihlaste:",
         "copy": "Kopírovat",
         "copied": "Zkopírováno"
       }
@@ -2812,7 +2812,7 @@
     }
   },
   "speechUpdate": {
-    "title": "{{model}} používal starší jádro, které SpeakoFlow už neobsahuje.",
+    "title": "{{model}} používal starší jádro, které AetherOS už neobsahuje.",
     "newVersion": "Jeho nová verze je {{model}}.",
     "ready": "{{model}} je stažený a připravený.",
     "noVersion": "Vyberte jiný model, abyste mohli dál diktovat.",
@@ -2821,12 +2821,12 @@
     "retry": "Zkusit znovu",
     "chooseAnother": "Vybrat jiný model",
     "progressLabel": "Stahování nové verze",
-    "dialogTitle": "SpeakoFlow má nový řečový engine",
+    "dialogTitle": "AetherOS má nový řečový engine",
     "dialogBody": "Je rychlejší a stabilnější, takže narazíte na méně problémů. {{model}} běžel na starém enginu a potřebuje svou novou verzi, aby dál fungoval.",
     "later": "Později"
   },
   "modelsHub": {
-    "description": "Každou úlohu v SpeakoFlow obstarává model, který si vyberete. Spusťte ho na tomto počítači kvůli soukromí, nebo v cloudu kvůli rychlosti.",
+    "description": "Každou úlohu v AetherOS obstarává model, který si vyberete. Spusťte ho na tomto počítači kvůli soukromí, nebo v cloudu kvůli rychlosti.",
     "addLocal": "Přidat soubor modelu",
     "privacyNote": "Modely na tomto počítači nikam neposílají váš hlas ani text. Cloudové modely je posílají vybranému poskytovateli pomocí vašeho API klíče.",
     "inUse": "Používá se",
@@ -2988,12 +2988,12 @@
     "shortcutRow": "Zkratka"
   },
   "dictionary": {
-    "description": "Naučte SpeakoFlow jména a výrazy, které používáte, a nastavte zkratky, které se rozvinou do delšího textu.",
+    "description": "Naučte AetherOS jména a výrazy, které používáte, a nastavte zkratky, které se rozvinou do delšího textu.",
     "words": {
       "title": "Vaše slova",
-      "description": "Jména, odborné výrazy a pravopis, které má SpeakoFlow vždy napsat správně.",
+      "description": "Jména, odborné výrazy a pravopis, které má AetherOS vždy napsat správně.",
       "placeholder": "Přidejte jméno, výraz nebo pravopis…",
-      "empty": "Zatím tu nic není. Přidejte slova, která SpeakoFlow stále píše špatně."
+      "empty": "Zatím tu nic není. Přidejte slova, která AetherOS stále píše špatně."
     },
     "replacements": {
       "title": "Náhrady",
@@ -3389,7 +3389,7 @@
     "or": "nebo",
     "changeOther": "Změnit další klávesy zkratky {{name}}",
     "pressKeysOrButton": "Stiskněte klávesy nebo tlačítko myši…",
-    "mouseNeedsKeysEngine": "Tlačítka myši vyžadují implementaci klávesnice SpeakoFlow Keys (Nastavení → Pokročilé → Experimentální).",
+    "mouseNeedsKeysEngine": "Tlačítka myši vyžadují implementaci klávesnice AetherOS Keys (Nastavení → Pokročilé → Experimentální).",
     "mouse": {
       "middle": "Prostřední tlačítko myši",
       "back": "Tlačítko myši Zpět",
@@ -3468,7 +3468,7 @@
     }
   },
   "insights": {
-    "about": "Jak používáte SpeakoFlow, spočítáno na tomto počítači.",
+    "about": "Jak používáte AetherOS, spočítáno na tomto počítači.",
     "nothingYet": "Přehledy se zobrazí, jakmile začnete diktovat, ptát se asistenta nebo nahrávat schůzky.",
     "goHome": "Zobrazit zkratky",
     "figures": {
@@ -3544,7 +3544,7 @@
     },
     "share": {
       "button": "Sdílet",
-      "nothingYet": "Až začnete SpeakoFlow používat, bude co sdílet.",
+      "nothingYet": "Až začnete AetherOS používat, bude co sdílet.",
       "title": "Sdílet přehledy",
       "private": "Vytvořeno na tomto počítači. Nic se nikam neodesílá.",
       "size": "Velikost",
@@ -3575,13 +3575,13 @@
       "openSite": "Otevřít {{site}}",
       "openFailed": "{{site}} se nepodařilo otevřít",
       "more": "Další aplikace",
-      "sheetTitle": "Moje přehledy SpeakoFlow",
+      "sheetTitle": "Moje přehledy AetherOS",
       "shareFailed": "Sdílení se nepodařilo otevřít",
       "drawFailed": "Karty se nepodařilo vykreslit. Zavřete toto okno a zkuste to znovu.",
       "tagline": "Zdarma · Open source · Funguje offline",
       "cards": {
         "highlights": {
-          "title": "Můj SpeakoFlow v číslech",
+          "title": "Můj AetherOS v číslech",
           "words_one": "namluvené slovo",
           "words_few": "namluvená slova",
           "words_many": "namluveného slova",
@@ -3672,18 +3672,18 @@
         }
       },
       "post": {
-        "dictation_one": "Místo psaní mluvím do počítače. Díky SpeakoFlow už je to {{formatted}} slovo.",
-        "dictation_few": "Místo psaní mluvím do počítače. Díky SpeakoFlow už jsou to {{formatted}} slova.",
-        "dictation_many": "Místo psaní mluvím do počítače. Díky SpeakoFlow už je to {{formatted}} slova.",
-        "dictation_other": "Místo psaní mluvím do počítače. Díky SpeakoFlow už je to {{formatted}} slov.",
-        "asks_one": "Ptám se asistenta SpeakoFlow bez přepínání panelů: už je to {{formatted}} otázka.",
-        "asks_few": "Ptám se asistenta SpeakoFlow bez přepínání panelů: už jsou to {{formatted}} otázky.",
-        "asks_many": "Ptám se asistenta SpeakoFlow bez přepínání panelů: už je to {{formatted}} otázky.",
-        "asks_other": "Ptám se asistenta SpeakoFlow bez přepínání panelů: už je to {{formatted}} otázek.",
-        "meetings_one": "SpeakoFlow mi nahrál už {{formatted}} schůzku a sepsal z ní poznámky.",
-        "meetings_few": "SpeakoFlow mi nahrál už {{formatted}} schůzky a sepsal z nich poznámky.",
-        "meetings_many": "SpeakoFlow mi nahrál už {{formatted}} schůzky a sepsal z nich poznámky.",
-        "meetings_other": "SpeakoFlow mi nahrál už {{formatted}} schůzek a sepsal z nich poznámky."
+        "dictation_one": "Místo psaní mluvím do počítače. Díky AetherOS už je to {{formatted}} slovo.",
+        "dictation_few": "Místo psaní mluvím do počítače. Díky AetherOS už jsou to {{formatted}} slova.",
+        "dictation_many": "Místo psaní mluvím do počítače. Díky AetherOS už je to {{formatted}} slova.",
+        "dictation_other": "Místo psaní mluvím do počítače. Díky AetherOS už je to {{formatted}} slov.",
+        "asks_one": "Ptám se asistenta AetherOS bez přepínání panelů: už je to {{formatted}} otázka.",
+        "asks_few": "Ptám se asistenta AetherOS bez přepínání panelů: už jsou to {{formatted}} otázky.",
+        "asks_many": "Ptám se asistenta AetherOS bez přepínání panelů: už je to {{formatted}} otázky.",
+        "asks_other": "Ptám se asistenta AetherOS bez přepínání panelů: už je to {{formatted}} otázek.",
+        "meetings_one": "AetherOS mi nahrál už {{formatted}} schůzku a sepsal z ní poznámky.",
+        "meetings_few": "AetherOS mi nahrál už {{formatted}} schůzky a sepsal z nich poznámky.",
+        "meetings_many": "AetherOS mi nahrál už {{formatted}} schůzky a sepsal z nich poznámky.",
+        "meetings_other": "AetherOS mi nahrál už {{formatted}} schůzek a sepsal z nich poznámky."
       }
     }
   },
@@ -3691,11 +3691,11 @@
     "restored": "Vaše nastavení byla poškozená, a proto byla obnovena ze zálohy.",
     "restoredDescription": "Nejnovější změny mohou chybět.",
     "unrecoverableTitle": "Nastavení se nepodařilo obnovit",
-    "unrecoverableDescription": "SpeakoFlow se spustil s výchozím nastavením. Poškozený soubor byl uložen jako {{file}}.",
+    "unrecoverableDescription": "AetherOS se spustil s výchozím nastavením. Poškozený soubor byl uložen jako {{file}}.",
     "notSavingTitle": "Změny nastavení se neuloží",
-    "notSavingDescription": "Soubor s nastavením nešlo přečíst, a tak zůstal beze změny. Restartujte SpeakoFlow a zkuste to znovu.",
+    "notSavingDescription": "Soubor s nastavením nešlo přečíst, a tak zůstal beze změny. Restartujte AetherOS a zkuste to znovu.",
     "saveFailingTitle": "Nastavení se neukládá",
-    "saveFailingDescription": "Vaše poslední změny zatím nejsou uložené. SpeakoFlow to bude zkoušet dál.",
+    "saveFailingDescription": "Vaše poslední změny zatím nejsou uložené. AetherOS to bude zkoušet dál.",
     "dismiss": "Zavřít"
   }
 }

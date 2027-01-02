@@ -94,7 +94,7 @@ pub fn setup_signal_handler(app_handle: AppHandle) {
     debug!("Signal handler registered (SIGUSR2; SIGUSR1 is left to WebKitGTK)");
     thread::spawn(move || {
         // On macOS the transcription worker passes these signals on to the
-        // app (it is also named `speakoflow`, so `pkill` reaches it), and a
+        // app (it is also named `aetheros`, so `pkill` reaches it), and a
         // `pkill` without `-n` signals both: the same toggle then arrives
         // twice within a millisecond and would start and stop at once. Nobody
         // toggles a recording twice inside this window on purpose.

@@ -179,7 +179,7 @@ function App() {
   }, []);
 
   // Listen for paste failures and show a toast.
-  // The technical error detail is logged to speakoflow.log on the Rust side
+  // The technical error detail is logged to aetheros.log on the Rust side
   // (see actions.rs `error!("Failed to paste transcription: ...")`),
   // so we show a localized, user-friendly message here instead of the raw error.
   useEffect(() => {
@@ -322,7 +322,7 @@ function App() {
   // draggable/closable during onboarding too.
   let body: ReactNode = (
     <div className="flex-1 min-h-0 flex items-center justify-center bg-canvas text-muted text-sm">
-      Loading SpeakoFlow...
+      Loading AetherOS...
     </div>
   );
   if (onboardingStep === "welcome") {

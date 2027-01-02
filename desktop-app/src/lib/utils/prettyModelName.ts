@@ -51,7 +51,7 @@ const CASED: Record<string, string> = {
   chirp: "Chirp",
   aura: "Aura",
   kokoro: "Kokoro",
-  speakoflow: "SpeakoFlow",
+  aetheros: "AetherOS",
 };
 
 /** Namespaces a hosted catalog puts before the model (`google.`, `us.`). */

@@ -1,6 +1,6 @@
 # Architecture Deep Dive
 
-SpeakoFlow (`v0.3.0`) is engineered to feel like a responsive, photorealistic desktop AI companion on an **8 GB RAM Windows 10/11 PC**—without heavy 3D WebGL rigs, local 7B+ GPU requirements, or lock-in to a single AI provider.
+AetherOS (`v0.3.0`) is engineered to feel like a responsive, photorealistic desktop AI companion on an **8 GB RAM Windows 10/11 PC**—without heavy 3D WebGL rigs, local 7B+ GPU requirements, or lock-in to a single AI provider.
 
 ---
 
@@ -71,7 +71,7 @@ The desktop shell runs a lightweight WebView2 frontend powered by Rust (`desktop
 
 ## 2. Universal Multi-Provider Routing (`server.ts` & Models Hub)
 
-SpeakoFlow `v0.3.0` decouples all 4 AI stages so each stage can run on any cloud or local endpoint:
+AetherOS `v0.3.0` decouples all 4 AI stages so each stage can run on any cloud or local endpoint:
 
 | Stage | Supported Built-In Providers | Custom / Offline Support |
 | :--- | :--- | :--- |
@@ -102,9 +102,3 @@ Located in `desktop-app/src/components/AvatarOverlay.tsx` and served via `avatar
   - `male_idle.mp4` & `male_talking.mp4`
 - **Auto-Detection:** Probes `/api/avatars/status` (`{ femaleIdle, maleIdle, femaleTalking, maleTalking }`) with zero 404 console errors.
 - **Chroma-Key Compositing:** Hidden `<video>` elements feed HTML5 `<canvas>` passes with configurable green-screen threshold and spill suppression, outputting transparent alpha pixels directly over the desktop with a ~280 ms cross-fade between idle and talking states.
-
----
-
-## 5. Visual Reference
-
-See **[SCREENSHOT_TOUR.md](./SCREENSHOT_TOUR.md)** for all 16 UI screenshots covering every module.

@@ -7,7 +7,7 @@ param(
   [int]$Ngl = 0
 )
 
-$M = "$env:APPDATA\com.rajkotpodman.speakoflow\models"
+$M = "$env:APPDATA\com.rajkotpodman.aetheros\models"
 $E = "$M\engine\llama-server.exe"
 
 $system = @"

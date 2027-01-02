@@ -240,9 +240,9 @@ fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<Header
     );
     headers.insert(
         USER_AGENT,
-        HeaderValue::from_static("SpeakoFlow/1.0 (+https://github.com/rajkotpodman/aether-os)"),
+        HeaderValue::from_static("AetherOS/1.0 (+https://github.com/rajkotpodman/aether-os)"),
     );
-    headers.insert("X-Title", HeaderValue::from_static("SpeakoFlow"));
+    headers.insert("X-Title", HeaderValue::from_static("AetherOS"));
 
     // Provider-specific auth headers
     if !api_key.is_empty() {
