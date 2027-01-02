@@ -5901,7 +5901,17 @@ async function executeCustomProfileCall(
             ? { version: profile.modelId, input: { prompt, ...(inputUrl ? { image: inputUrl } : {}) } }
             : {
                 model: profile.modelId,
-                messages: [{ role: "user", content: prompt }],
+                messages: [
+                  {
+                    role: "user",
+                    content: inputUrl
+                      ? [
+                          { type: "text", text: prompt },
+                          { type: "image_url", image_url: { url: inputUrl } },
+                        ]
+                      : prompt,
+                  },
+                ],
               };
 
   const resp = await fetch(endpoint, {
@@ -6561,13 +6571,17 @@ app.post(
   "/api/web-ai/teach/start",
   express.json({ limit: "16kb" }),
   async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { url?: string };
+    const body = (req.body ?? {}) as { url?: string; cdpPort?: number };
     const targetUrl = (body.url || "").trim();
     if (!targetUrl) {
       res.status(400).json({ error: "Target URL is required." });
       return;
     }
-    const cdp = await probeCdpStatus();
+    const cdpPort =
+      typeof body.cdpPort === "number" && body.cdpPort >= 1024 && body.cdpPort <= 65535
+        ? Math.floor(body.cdpPort)
+        : CDP_PORT;
+    const cdp = await getCdpStatus(cdpPort);
     if (!cdp.connected) {
       res.status(503).json({
         error: "Chrome Debug (:9222) is offline. Click Launch Chrome (Debug) first.",
@@ -7497,18 +7511,18 @@ function findBrowserExecutable(browser: DebugBrowserKind): string | null {
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
 
-async function getCdpStatus() {
+async function getCdpStatus(port = CDP_PORT) {
   try {
     const [verResp, listResp] = await Promise.all([
-      fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(1500) }),
-      fetch(`http://127.0.0.1:${CDP_PORT}/json/list`, { signal: AbortSignal.timeout(1500) }),
+      fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1500) }),
+      fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) }),
     ]);
-    if (!verResp.ok) return { connected: false, port: CDP_PORT, tabs: [] };
+    if (!verResp.ok) return { connected: false, port, tabs: [] };
     const version = await verResp.json();
     const tabs = listResp.ok ? await listResp.json() : [];
-    return { connected: true, port: CDP_PORT, version, tabs };
+    return { connected: true, port, version, tabs };
   } catch {
-    return { connected: false, port: CDP_PORT, tabs: [] };
+    return { connected: false, port, tabs: [] };
   }
 }
 
@@ -7704,8 +7718,10 @@ async function localCliImportWorkflow(rawWf: Partial<N8nWorkflow>) {
   return { ok: res.code === 0, workflowName: workflow.name, report, ...res };
 }
 
-app.get("/api/browser/cdp/status", async (_req: Request, res: Response) => {
-  res.json(await getCdpStatus());
+app.get("/api/browser/cdp/status", async (req: Request, res: Response) => {
+  const rawPort = Number(req.query.port);
+  const port = Number.isFinite(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? Math.floor(rawPort) : CDP_PORT;
+  res.json(await getCdpStatus(port));
 });
 
 app.post("/api/browser/cdp/launch", express.json(), async (req: Request, res: Response) => {
