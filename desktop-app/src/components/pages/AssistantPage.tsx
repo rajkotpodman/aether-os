@@ -286,6 +286,7 @@ export const AssistantPage: React.FC = () => {
   const [addingMacro, setAddingMacro] = useState(false);
   const [newMacroLabel, setNewMacroLabel] = useState("");
   const [newMacroPrompt, setNewMacroPrompt] = useState("");
+  const [visibleMsgLimit, setVisibleMsgLimit] = useState(50);
 
   useEffect(() => {
     void fetch("/api/registry")
@@ -2161,7 +2162,16 @@ export const AssistantPage: React.FC = () => {
               {/* Conversation thread */}
               {messages.length > 0 && (
                 <div className="max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-hairline bg-canvas p-3 select-text">
-                  {messages.map((msg) => (
+                  {messages.length > visibleMsgLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleMsgLimit((n) => n + 50)}
+                      className="w-full cursor-pointer rounded-lg border border-hairline bg-surface py-1.5 text-xs font-medium text-accent hover:border-accent/50"
+                    >
+                      Load Older Messages ({messages.length - visibleMsgLimit} hidden)
+                    </button>
+                  )}
+                  {messages.slice(-visibleMsgLimit).map((msg) => (
                     <div
                       key={msg.id}
                       data-testid={
@@ -2274,7 +2284,7 @@ export const AssistantPage: React.FC = () => {
                               )}
                               {mo.kind === "image" && mo.url && (
                                 <div className="space-y-1.5">
-                                  <img src={mo.url} alt={mo.filename || "Generated"} className="max-h-64 rounded-lg border border-hairline" />
+                                  <img loading="lazy" src={mo.url} alt={mo.filename || "Generated"} className="max-h-64 rounded-lg border border-hairline" />
                                   <a href={mo.url} download={mo.filename || "image.png"} target="_blank" rel="noreferrer" className="inline-block rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-accent hover:underline">
                                     Download Image
                                   </a>
@@ -2282,7 +2292,7 @@ export const AssistantPage: React.FC = () => {
                               )}
                               {mo.kind === "audio" && mo.url && (
                                 <div className="space-y-1.5">
-                                  <audio controls src={mo.url} className="w-full" />
+                                  <audio controls preload="none" src={mo.url} className="w-full" />
                                   <a href={mo.url} download={mo.filename || "audio.mp3"} target="_blank" rel="noreferrer" className="inline-block rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-accent hover:underline">
                                     Download Audio
                                   </a>
@@ -2290,7 +2300,7 @@ export const AssistantPage: React.FC = () => {
                               )}
                               {mo.kind === "video" && mo.url && (
                                 <div className="space-y-1.5">
-                                  <video controls src={mo.url} className="max-h-64 w-full rounded-lg border border-hairline" />
+                                  <video controls preload="none" src={mo.url} className="max-h-64 w-full rounded-lg border border-hairline" />
                                   <a href={mo.url} download={mo.filename || "video.mp4"} target="_blank" rel="noreferrer" className="inline-block rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-accent hover:underline">
                                     Download Video
                                   </a>
@@ -2509,22 +2519,47 @@ export const AssistantPage: React.FC = () => {
                     </button>
                   ))}
                   {customLanguages.map((cl) => (
-                    <button
+                    <span
                       key={cl.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveCustomLangId(cl.id);
-                        setSelectedVoice(cl.ttsVoice || "af_heart");
-                        setVoiceStatus(`Custom Language: ${cl.name} (${cl.sttLocale})`);
-                      }}
-                      className={`cursor-pointer rounded-lg px-2 py-1 text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition ${
                         activeCustomLangId === cl.id
                           ? "border border-accent/50 bg-accent/15 text-accent"
                           : "bg-surface text-muted hover:text-ink"
                       }`}
                     >
-                      {cl.name}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCustomLangId(cl.id);
+                          setSelectedVoice(cl.ttsVoice || "af_heart");
+                          setVoiceStatus(`Custom Language: ${cl.name} (${cl.sttLocale})`);
+                        }}
+                        className="cursor-pointer"
+                      >
+                        {cl.name}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`delete-language-${cl.id}`}
+                        onClick={async () => {
+                          const r = await fetch(`/api/registry/languages/${encodeURIComponent(cl.id)}`, {
+                            method: "DELETE",
+                          });
+                          if (r.ok) {
+                            setCustomLanguages((prev) => prev.filter((x) => x.id !== cl.id));
+                            if (activeCustomLangId === cl.id) {
+                              setActiveCustomLangId(null);
+                              const next = saveLiveTalkPrefs({ languageLock: "auto" });
+                              setLiveTalkPrefs(next);
+                            }
+                          }
+                        }}
+                        className="cursor-pointer text-[11px] text-muted hover:text-rose-400"
+                        title={`Delete ${cl.name}`}
+                      >
+                        ×
+                      </button>
+                    </span>
                   ))}
                   <button
                     type="button"
@@ -2600,15 +2635,34 @@ export const AssistantPage: React.FC = () => {
               {/* Custom Quick Prompt Macros */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {customMacros.map((m) => (
-                  <button
+                  <span
                     key={m.id}
-                    type="button"
-                    onClick={() => void sendPromptText(m.prompt)}
-                    className="cursor-pointer rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
-                    title={m.prompt}
+                    className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] text-ink"
                   >
-                    ⚡ {m.label}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendPromptText(m.prompt)}
+                      className="cursor-pointer hover:text-accent"
+                      title={m.prompt}
+                    >
+                      ⚡ {m.label}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const r = await fetch("/api/registry/items", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ bucket: "customQuickMacros", action: "remove", id: m.id }),
+                        });
+                        if (r.ok) setCustomMacros((prev) => prev.filter((x) => x.id !== m.id));
+                      }}
+                      className="cursor-pointer text-muted hover:text-rose-400"
+                      title="Delete macro"
+                    >
+                      ×
+                    </button>
+                  </span>
                 ))}
                 <button
                   type="button"

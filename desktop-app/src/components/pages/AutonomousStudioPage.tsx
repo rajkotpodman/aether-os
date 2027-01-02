@@ -307,11 +307,31 @@ export const AutonomousStudioPage: React.FC = () => {
           })}
           {customPersonas.map((cp) => (
             <div key={cp.id} className="spatial-glass rounded-2xl p-4 text-start">
-              <div className="mb-1 flex items-center justify-between">
+              <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-ink">{cp.name}</span>
-                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] text-muted">
-                  Tier ≤ {cp.maxAutoTier}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] text-muted">
+                    Tier ≤ {cp.maxAutoTier}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid={`delete-persona-${cp.id}`}
+                    onClick={async () => {
+                      if (!window.confirm(`Delete custom persona "${cp.name}"?`)) return;
+                      const r = await fetch(`/api/registry/personas/${encodeURIComponent(cp.id)}`, {
+                        method: "DELETE",
+                      });
+                      if (r.ok) {
+                        setCustomPersonas((prev) => prev.filter((x) => x.id !== cp.id));
+                        handleSelectPersona("office_helper");
+                      }
+                    }}
+                    className="cursor-pointer rounded p-1 text-muted hover:text-rose-400"
+                    title={`Delete ${cp.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <p className="text-xs text-muted">{cp.description}</p>
             </div>

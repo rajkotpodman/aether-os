@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Page, PageHeader } from "@/components/ui/Page";
 import { Tabs } from "@/components/ui/Tabs";
@@ -297,11 +297,35 @@ export const ModelsPage: React.FC = () => {
                   hidden={!active}
                   className={active ? "tab-reveal space-y-6" : undefined}
                 >
-                  <div className="mb-2">
+                  <div className="mb-2 flex items-center justify-between gap-2">
                     {legacy ? (
                       <UsedByTip slot={legacy} />
                     ) : (
                       <p className="text-[0.8125rem] text-muted">{catMeta.description}</p>
+                    )}
+                    {!catMeta.builtin && (
+                      <button
+                        type="button"
+                        data-testid={`delete-category-${catMeta.id}`}
+                        onClick={async () => {
+                          if (!window.confirm(`Delete custom category "${catMeta.name}" and its fallback chain?`)) {
+                            return;
+                          }
+                          const r = await fetch(`/api/registry/categories/${encodeURIComponent(catMeta.id)}`, {
+                            method: "DELETE",
+                          });
+                          if (r.ok) {
+                            const d = (await r.json()) as { allCategories?: DynamicAiCategory[] };
+                            if (d.allCategories) setAllCategories(d.allCategories);
+                            setActiveCat("stt");
+                            toast.success(`Deleted custom category "${catMeta.name}"`);
+                          }
+                        }}
+                        className="flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-400 hover:bg-rose-500/20"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete Category
+                      </button>
                     )}
                   </div>
                   {catId === "stt" && (

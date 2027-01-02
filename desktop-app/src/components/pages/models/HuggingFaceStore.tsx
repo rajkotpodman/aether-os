@@ -445,6 +445,26 @@ export const HuggingFaceStore: React.FC = () => {
               ))}
             </select>
           </label>
+          {customSpecs.some((cs) => cs.id === simPreset) && (
+            <button
+              type="button"
+              onClick={async () => {
+                const targetId = simPreset;
+                const r = await fetch(`/api/registry/hardware-specs/${encodeURIComponent(targetId)}`, {
+                  method: "DELETE",
+                });
+                if (r.ok) {
+                  setCustomSpecs((prev) => prev.filter((x) => x.id !== targetId));
+                  setSimPreset("my_pc");
+                  toast.success("Deleted custom hardware spec");
+                }
+              }}
+              className="cursor-pointer rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-400 hover:bg-rose-500/20"
+              title="Delete selected custom hardware spec"
+            >
+              Delete Spec
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setAddingSpec((v) => !v)}

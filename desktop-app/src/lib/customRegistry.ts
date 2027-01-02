@@ -437,3 +437,163 @@ export function importConfigPack(
     importedCount,
   };
 }
+
+/**
+ * Cascade-deletes a custom category (protects built-ins), removes its fallback chain,
+ * and cleans up orphaned activeByCategory references.
+ */
+export function deleteCategoryCascade(
+  registry: AetherCustomRegistry,
+  providers: CustomProvidersStore,
+  categoryId: string,
+): { registry: AetherCustomRegistry; providers: CustomProvidersStore; deleted: boolean } {
+  const isBuiltin = AI_CATEGORIES.some((c) => c.id === categoryId);
+  if (isBuiltin) {
+    return { registry, providers, deleted: false };
+  }
+  const nextCategories = registry.customCategories.filter((c) => c.id !== categoryId);
+  const nextChains = { ...registry.fallbackChains };
+  delete nextChains[categoryId];
+
+  const nextActive = { ...providers.activeByCategory };
+  delete nextActive[categoryId];
+
+  const nextProfiles = providers.profiles.map((p) =>
+    p.category === categoryId
+      ? {
+          ...p,
+          category: "assistant",
+          categories: p.categories.filter((c) => c !== categoryId),
+        }
+      : p,
+  );
+
+  return {
+    registry: {
+      ...registry,
+      customCategories: nextCategories,
+      fallbackChains: nextChains,
+    },
+    providers: {
+      ...providers,
+      profiles: nextProfiles,
+      activeByCategory: nextActive,
+    },
+    deleted: nextCategories.length !== registry.customCategories.length,
+  };
+}
+
+function removeFallbackTargetFromAllChains(
+  chains: Record<string, FallbackChainEntry[]>,
+  kind: FallbackEntryKind,
+  targetId: string,
+): Record<string, FallbackChainEntry[]> {
+  const next: Record<string, FallbackChainEntry[]> = {};
+  for (const [catId, list] of Object.entries(chains)) {
+    next[catId] = (list ?? []).filter(
+      (entry) => !(entry.kind === kind && entry.targetId === targetId),
+    );
+  }
+  return next;
+}
+
+export function deleteProviderCascade(
+  registry: AetherCustomRegistry,
+  providers: CustomProvidersStore,
+  profileId: string,
+): { registry: AetherCustomRegistry; providers: CustomProvidersStore } {
+  const nextProfiles = providers.profiles.filter((p) => p.id !== profileId);
+  const nextActive = { ...providers.activeByCategory };
+  for (const [catId, activeId] of Object.entries(nextActive)) {
+    if (activeId === profileId) delete nextActive[catId];
+  }
+  return {
+    registry: {
+      ...registry,
+      fallbackChains: removeFallbackTargetFromAllChains(
+        registry.fallbackChains,
+        "custom_api",
+        profileId,
+      ),
+    },
+    providers: {
+      profiles: nextProfiles,
+      activeByCategory: nextActive,
+    },
+  };
+}
+
+export function deleteWebAiCascade(
+  registry: AetherCustomRegistry,
+  connectorId: string,
+): AetherCustomRegistry {
+  return {
+    ...registry,
+    webAiConnectors: registry.webAiConnectors.filter((c) => c.id !== connectorId),
+    fallbackChains: removeFallbackTargetFromAllChains(
+      registry.fallbackChains,
+      "web_ai",
+      connectorId,
+    ),
+  };
+}
+
+export function deleteGradioCascade(
+  registry: AetherCustomRegistry,
+  spaceId: string,
+): AetherCustomRegistry {
+  return {
+    ...registry,
+    gradioSpaces: registry.gradioSpaces.filter((s) => s.id !== spaceId),
+    fallbackChains: removeFallbackTargetFromAllChains(
+      registry.fallbackChains,
+      "gradio",
+      spaceId,
+    ),
+  };
+}
+
+/**
+ * LLM Prompt Token-Budget Guard: returns all 8 core categories plus at most
+ * `maxCustom` (default 12) custom categories ranked by relevance to `userPrompt`.
+ */
+export function buildBudgetedCategoryContext(
+  registry: AetherCustomRegistry,
+  userPrompt: string,
+  maxCustom = 12,
+): { summary: string; includedCount: number; totalCustomCount: number } {
+  const all = getAllCategories(registry);
+  const builtins = all.filter((c) => c.builtin);
+  const custom = all.filter((c) => !c.builtin);
+
+  const tokens = new Set(
+    (userPrompt ?? "")
+      .toLowerCase()
+      .split(/[^a-z0-9_]+/)
+      .filter((t) => t.length >= 2),
+  );
+
+  const scoredCustom = custom
+    .map((c, idx) => {
+      const hay = `${c.id} ${c.name} ${c.description}`.toLowerCase();
+      let score = 0;
+      for (const tok of tokens) {
+        if (hay.includes(tok)) score += 3;
+      }
+      return { cat: c, score, idx };
+    })
+    .sort((a, b) => b.score - a.score || b.idx - a.idx)
+    .slice(0, maxCustom)
+    .map((x) => x.cat);
+
+  const selected = [...builtins, ...scoredCustom];
+  const summary = selected
+    .map((c) => `${c.id} (${c.shortLabel}: ${c.inputType}->${c.outputType})`)
+    .join(", ");
+
+  return {
+    summary,
+    includedCount: selected.length,
+    totalCustomCount: custom.length,
+  };
+}

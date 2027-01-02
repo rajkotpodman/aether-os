@@ -19,6 +19,7 @@ import {
   type ProviderProtocol,
 } from "@/lib/customProviders";
 import type { DynamicAiCategory } from "@/lib/customRegistry";
+import { safeStorageGet, safeStorageSet } from "@/lib/safeStorage";
 
 const LOCAL_MIRROR_KEY = "aether_custom_providers_v1";
 
@@ -73,6 +74,8 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
   const [maxWaitMs, setMaxWaitMs] = useState(180000);
   const [dryRunResult, setDryRunResult] = useState<Record<string, unknown> | null>(null);
   const [dryRunning, setDryRunning] = useState(false);
+  const [profileSearch, setProfileSearch] = useState("");
+  const [profileLimit, setProfileLimit] = useState(20);
   const [authHeaderStyle, setAuthHeaderStyle] = useState<AuthHeaderStyle>("bearer");
   const [authHeaderName, setAuthHeaderName] = useState("Authorization");
   const [authHeaderPrefix, setAuthHeaderPrefix] = useState("Bearer");
@@ -115,14 +118,10 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
         if (Array.isArray(d.profiles)) {
           setProfiles(d.profiles);
           setActiveByCategory(d.activeByCategory ?? {});
-          try {
-            window.localStorage.setItem(
-              LOCAL_MIRROR_KEY,
-              JSON.stringify({ profiles: d.profiles, activeByCategory: d.activeByCategory ?? {} }),
-            );
-          } catch {
-            // ignore
-          }
+          safeStorageSet(
+            LOCAL_MIRROR_KEY,
+            JSON.stringify({ profiles: d.profiles, activeByCategory: d.activeByCategory ?? {} }),
+          );
           return;
         }
       }
@@ -130,7 +129,7 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
       // fallback to localStorage
     }
     try {
-      const raw = window.localStorage.getItem(LOCAL_MIRROR_KEY);
+      const raw = safeStorageGet(LOCAL_MIRROR_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
           profiles?: CustomProviderProfile[];
@@ -391,6 +390,9 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
   };
 
   const handleDelete = async (id: string) => {
+    if (!window.confirm("Delete this custom API profile? It will also be removed from all fallback chains.")) {
+      return;
+    }
     try {
       const resp = await fetch(`/api/providers/custom/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (resp.ok) {
@@ -420,9 +422,14 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
     setTestResult(null);
   };
 
-  const visibleProfiles = filterByCategory
+  const categoryFiltered = filterByCategory
     ? profiles.filter((p) => p.category === defaultCategory || p.categories?.includes(defaultCategory))
     : profiles;
+  const searchLower = profileSearch.trim().toLowerCase();
+  const visibleProfiles = searchLower
+    ? categoryFiltered.filter((p) => `${p.name} ${p.modelId} ${p.baseUrl} ${p.category}`.toLowerCase().includes(searchLower))
+    : categoryFiltered;
+  const pagedProfiles = visibleProfiles.slice(0, profileLimit);
 
   return (
     <div className="spatial-glass space-y-4 rounded-2xl p-5" data-testid="custom-api-manager">
@@ -767,13 +774,24 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
       )}
 
       {/* Saved Profiles List */}
-      {visibleProfiles.length > 0 && (
+      {categoryFiltered.length > 0 && (
         <div className="space-y-2 border-t border-hairline pt-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Saved Custom API Profiles ({visibleProfiles.length})
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              Saved Custom API Profiles ({visibleProfiles.length})
+            </div>
+            {categoryFiltered.length > 20 && (
+              <input
+                type="text"
+                value={profileSearch}
+                onChange={(e) => setProfileSearch(e.target.value)}
+                placeholder="Search saved APIs..."
+                className="w-48 rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink"
+              />
+            )}
           </div>
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-            {visibleProfiles.map((p) => {
+            {pagedProfiles.map((p) => {
               const targetCat = filterByCategory ? defaultCategory : p.category;
               const isActive = activeByCategory[targetCat] === p.id;
               return (
@@ -835,6 +853,15 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
               );
             })}
           </div>
+          {visibleProfiles.length > profileLimit && (
+            <button
+              type="button"
+              onClick={() => setProfileLimit((n) => n + 20)}
+              className="cursor-pointer rounded-lg border border-hairline bg-surface px-3 py-1 text-xs font-medium text-accent hover:border-accent/50"
+            >
+              Show 20 More ({visibleProfiles.length - profileLimit} remaining)
+            </button>
+          )}
         </div>
       )}
     </div>

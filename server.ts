@@ -28,7 +28,12 @@ import {
   type CustomProvidersStore,
 } from "./desktop-app/src/lib/customProviders.ts";
 import {
+  buildBudgetedCategoryContext,
   createEmptyRegistry,
+  deleteCategoryCascade,
+  deleteGradioCascade,
+  deleteProviderCascade,
+  deleteWebAiCascade,
   evaluatePollStep,
   executeFallbackChain,
   exportConfigPack,
@@ -41,6 +46,10 @@ import {
   type GradioSpaceConfig,
   type WebAiConnector,
 } from "./desktop-app/src/lib/customRegistry.ts";
+import {
+  atomicWriteJsonWithBackup,
+  readJsonWithBackupRecovery,
+} from "./desktop-app/src/lib/atomicFile.ts";
 import {
   buildTeachOnceOverlayScript,
   DEFAULT_WEB_AI_TEMPLATES,
@@ -241,28 +250,20 @@ const CUSTOM_REGISTRY_PATH = path.join(__dirname, "logs", "aether_custom_registr
 
 function loadCustomRegistry(): AetherCustomRegistry {
   const empty = createEmptyRegistry();
-  try {
-    if (!fs.existsSync(CUSTOM_REGISTRY_PATH)) {
-      return { ...empty, webAiConnectors: [...DEFAULT_WEB_AI_TEMPLATES] };
-    }
-    const raw = JSON.parse(fs.readFileSync(CUSTOM_REGISTRY_PATH, "utf8")) as Partial<AetherCustomRegistry>;
-    return {
-      ...empty,
-      ...raw,
-      webAiConnectors:
-        Array.isArray(raw.webAiConnectors) && raw.webAiConnectors.length > 0
-          ? raw.webAiConnectors
-          : [...DEFAULT_WEB_AI_TEMPLATES],
-    };
-  } catch {
-    return { ...empty, webAiConnectors: [...DEFAULT_WEB_AI_TEMPLATES] };
-  }
+  const raw = readJsonWithBackupRecovery<Partial<AetherCustomRegistry>>(CUSTOM_REGISTRY_PATH, {});
+  return {
+    ...empty,
+    ...raw,
+    webAiConnectors:
+      Array.isArray(raw.webAiConnectors) && raw.webAiConnectors.length > 0
+        ? raw.webAiConnectors
+        : [...DEFAULT_WEB_AI_TEMPLATES],
+  };
 }
 
 function saveCustomRegistry(next: AetherCustomRegistry): AetherCustomRegistry {
   try {
-    fs.mkdirSync(path.dirname(CUSTOM_REGISTRY_PATH), { recursive: true });
-    fs.writeFileSync(CUSTOM_REGISTRY_PATH, JSON.stringify(next, null, 2), "utf8");
+    atomicWriteJsonWithBackup(CUSTOM_REGISTRY_PATH, next);
   } catch {
     // ignore disk errors
   }
@@ -270,16 +271,11 @@ function saveCustomRegistry(next: AetherCustomRegistry): AetherCustomRegistry {
 }
 
 function loadProviderConfig(): ProviderConfigFile {
-  try {
-    if (!fs.existsSync(PROVIDER_CONFIG_PATH)) return {};
-    const parsed = JSON.parse(fs.readFileSync(PROVIDER_CONFIG_PATH, "utf8")) as ProviderConfigFile;
-    if (parsed.groqModel) {
-      parsed.groqModel = migrateDeprecatedGroqModel(parsed.groqModel, GROQ_DEFAULT_FAST_MODEL).model;
-    }
-    return parsed;
-  } catch {
-    return {};
+  const parsed = readJsonWithBackupRecovery<ProviderConfigFile>(PROVIDER_CONFIG_PATH, {});
+  if (parsed.groqModel) {
+    parsed.groqModel = migrateDeprecatedGroqModel(parsed.groqModel, GROQ_DEFAULT_FAST_MODEL).model;
   }
+  return parsed;
 }
 
 function saveProviderConfig(patch: Partial<ProviderConfigFile>): ProviderConfigFile {
@@ -292,8 +288,7 @@ function saveProviderConfig(patch: Partial<ProviderConfigFile>): ProviderConfigF
     next.groqModel = migrateDeprecatedGroqModel(next.groqModel, GROQ_DEFAULT_FAST_MODEL).model;
   }
   try {
-    fs.mkdirSync(path.dirname(PROVIDER_CONFIG_PATH), { recursive: true });
-    fs.writeFileSync(PROVIDER_CONFIG_PATH, JSON.stringify(next, null, 2), "utf8");
+    atomicWriteJsonWithBackup(PROVIDER_CONFIG_PATH, next);
   } catch {
     // ignore disk errors
   }
@@ -1652,6 +1647,17 @@ const PC_ASSISTANT_TOOLS = [
   {
     type: "function",
     function: {
+      name: "list_custom_categories",
+      description: "Search or list all built-in and user-created custom AI categories by keyword.",
+      parameters: {
+        type: "object",
+        properties: { query: { type: "string" } },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "generate_video",
       description: "Generate a short video clip via local ComfyUI/worker sidecar (runs VRAM handoff first).",
       parameters: {
@@ -2330,6 +2336,15 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
     if (name === "get_continuous_task_context") {
       const st = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
       return JSON.stringify(st);
+    }
+
+    if (name === "list_custom_categories") {
+      const q = String(args.query ?? "").trim().toLowerCase();
+      const all = getAllCategories(loadCustomRegistry());
+      const filtered = q
+        ? all.filter((c) => `${c.id} ${c.name} ${c.description}`.toLowerCase().includes(q))
+        : all;
+      return JSON.stringify(filtered.slice(0, 40));
     }
 
     if (name === "run_category_model") {
@@ -3148,10 +3163,8 @@ app.post(
         /\bplay\s+(a\s+|any\s+|some\s+)?(song|songs|music|video|track|dj)\b/i.test(prompt)) &&
       !/\b(don't|do not|not|never|stop|mat|nahi)\s+(play|open)\b/i.test(prompt);
 
-    const allCats = getAllCategories(loadCustomRegistry());
-    const catCatalogSummary = allCats
-      .map((c) => `${c.id} (${c.shortLabel}: ${c.inputType}->${c.outputType})`)
-      .join(", ");
+    const budgetedCats = buildBudgetedCategoryContext(loadCustomRegistry(), prompt, 12);
+    const catCatalogSummary = budgetedCats.summary;
 
     const history = sanitizeHistory(body.history);
     const systemPrompt =
@@ -4031,19 +4044,11 @@ function readJsonArray<T>(filePath: string): T[] {
 }
 
 function readJsonSafe<T>(filePath: string, fallback: T): T {
-  try {
-    if (!fs.existsSync(filePath)) return fallback;
-    return JSON.parse(fs.readFileSync(filePath, "utf8")) as T;
-  } catch {
-    return fallback;
-  }
+  return readJsonWithBackupRecovery<T>(filePath, fallback);
 }
 
 function writeJsonAtomic(filePath: string, data: unknown): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
-  fs.renameSync(tmp, filePath);
+  atomicWriteJsonWithBackup(filePath, data);
 }
 
 function appendAudit(
@@ -5423,10 +5428,10 @@ app.delete("/api/providers/custom/:id", (req: Request, res: Response) => {
     res.status(400).json({ error: "Missing profile id." });
     return;
   }
-  const store = loadCustomProvidersStore();
-  const nextStore = deleteProfileFromStore(store, id);
-  saveCustomProvidersStore(nextStore);
-  res.json({ ok: true, activeByCategory: nextStore.activeByCategory });
+  const cascaded = deleteProviderCascade(loadCustomRegistry(), loadCustomProvidersStore(), id);
+  saveCustomRegistry(cascaded.registry);
+  saveCustomProvidersStore(cascaded.providers);
+  res.json({ ok: true, activeByCategory: cascaded.providers.activeByCategory });
 });
 
 app.post(
@@ -6067,11 +6072,114 @@ app.post(
 
 app.delete("/api/registry/categories/:id", (req: Request, res: Response) => {
   const id = String(req.params.id ?? "").trim();
+  const cascaded = deleteCategoryCascade(loadCustomRegistry(), loadCustomProvidersStore(), id);
+  if (!cascaded.deleted) {
+    res.status(400).json({ error: "Built-in categories cannot be deleted (or category not found)." });
+    return;
+  }
+  saveCustomRegistry(cascaded.registry);
+  saveCustomProvidersStore(cascaded.providers);
+  res.json({ ok: true, allCategories: getAllCategories(cascaded.registry) });
+});
+
+app.delete("/api/registry/web-ai/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const nextReg = deleteWebAiCascade(loadCustomRegistry(), id);
+  saveCustomRegistry(nextReg);
+  res.json({ ok: true, connectors: nextReg.webAiConnectors });
+});
+
+app.delete("/api/registry/gradio/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const nextReg = deleteGradioCascade(loadCustomRegistry(), id);
+  saveCustomRegistry(nextReg);
+  res.json({ ok: true, spaces: nextReg.gradioSpaces });
+});
+
+app.delete("/api/registry/languages/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
   const reg = loadCustomRegistry();
-  reg.customCategories = reg.customCategories.filter((c) => c.id !== id);
-  delete reg.fallbackChains[id];
+  reg.customLanguages = reg.customLanguages.filter((l) => l.id !== id);
   saveCustomRegistry(reg);
-  res.json({ ok: true, allCategories: getAllCategories(reg) });
+  res.json({ ok: true, customLanguages: reg.customLanguages });
+});
+
+app.delete("/api/registry/hardware-specs/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.customHardwareSpecs = reg.customHardwareSpecs.filter((h) => h.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, customHardwareSpecs: reg.customHardwareSpecs });
+});
+
+app.delete("/api/registry/personas/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.customPersonas = reg.customPersonas.filter((p) => p.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, customPersonas: reg.customPersonas });
+});
+
+app.delete("/api/registry/software/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.customSoftware = reg.customSoftware.filter((s) => s.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, customSoftware: reg.customSoftware });
+});
+
+app.delete("/api/registry/avatars/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.customAvatarPresets = reg.customAvatarPresets.filter((a) => a.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, customAvatarPresets: reg.customAvatarPresets });
+});
+
+app.delete("/api/registry/phone-greetings/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.customPhoneGreetings = reg.customPhoneGreetings.filter((g) => g.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, customPhoneGreetings: reg.customPhoneGreetings });
+});
+
+app.post("/api/registry/clear-all", (_req: Request, res: Response) => {
+  const empty = createEmptyRegistry();
+  empty.webAiConnectors = [...DEFAULT_WEB_AI_TEMPLATES];
+  saveCustomRegistry(empty);
+  const store = loadCustomProvidersStore();
+  saveCustomProvidersStore({ ...store, profiles: [], activeByCategory: {} });
+  res.json({ ok: true, allCategories: getAllCategories(empty) });
+});
+
+const MEDIA_DIR = path.join(LOGS_DIR, "media");
+
+app.post(
+  "/api/media/upload",
+  express.raw({ type: ["image/*", "audio/*", "video/*", "application/octet-stream"], limit: "25mb" }),
+  (req: Request, res: Response) => {
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (buf.length === 0) {
+      res.status(400).json({ error: "Empty media payload." });
+      return;
+    }
+    const rawName = typeof req.query.filename === "string" ? path.basename(req.query.filename) : `media-${Date.now()}.bin`;
+    const safeName = `${Date.now()}-${rawName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+    fs.mkdirSync(MEDIA_DIR, { recursive: true });
+    fs.writeFileSync(path.join(MEDIA_DIR, safeName), buf);
+    res.json({ ok: true, filename: safeName, url: `/api/media/${encodeURIComponent(safeName)}` });
+  },
+);
+
+app.get("/api/media/:filename", (req: Request, res: Response) => {
+  const safeName = path.basename(String(req.params.filename ?? ""));
+  const full = path.join(MEDIA_DIR, safeName);
+  if (!safeName || !fs.existsSync(full)) {
+    res.status(404).json({ error: "Media file not found." });
+    return;
+  }
+  res.sendFile(full);
 });
 
 app.post(
@@ -6187,10 +6295,9 @@ app.post(
 
 app.delete("/api/web-ai/connectors/:id", (req: Request, res: Response) => {
   const id = String(req.params.id ?? "").trim();
-  const reg = loadCustomRegistry();
-  reg.webAiConnectors = reg.webAiConnectors.filter((c) => c.id !== id);
-  saveCustomRegistry(reg);
-  res.json({ ok: true, connectors: reg.webAiConnectors });
+  const nextReg = deleteWebAiCascade(loadCustomRegistry(), id);
+  saveCustomRegistry(nextReg);
+  res.json({ ok: true, connectors: nextReg.webAiConnectors });
 });
 
 app.post(
@@ -6313,10 +6420,9 @@ app.post(
 
 app.delete("/api/gradio/spaces/:id", (req: Request, res: Response) => {
   const id = String(req.params.id ?? "").trim();
-  const reg = loadCustomRegistry();
-  reg.gradioSpaces = reg.gradioSpaces.filter((s) => s.id !== id);
-  saveCustomRegistry(reg);
-  res.json({ ok: true, spaces: reg.gradioSpaces });
+  const nextReg = deleteGradioCascade(loadCustomRegistry(), id);
+  saveCustomRegistry(nextReg);
+  res.json({ ok: true, spaces: nextReg.gradioSpaces });
 });
 
 app.post(

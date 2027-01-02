@@ -514,6 +514,22 @@ export const SettingsVaultPage: React.FC = () => {
                   }}
                 />
               </label>
+              <button
+                type="button"
+                data-testid="clear-all-custom-btn"
+                onClick={async () => {
+                  if (!window.confirm("Clear ALL custom categories, APIs, Web-AI connectors, Gradio spaces, languages, and personas? Built-in defaults and API keys are preserved.")) {
+                    return;
+                  }
+                  const r = await fetch("/api/registry/clear-all", { method: "POST" });
+                  if (r.ok) {
+                    toast.success("Cleared all custom items cleanly");
+                  }
+                }}
+                className="cursor-pointer rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-400 hover:bg-rose-500/20"
+              >
+                Clear All Custom Items
+              </button>
             </div>
           </div>
 

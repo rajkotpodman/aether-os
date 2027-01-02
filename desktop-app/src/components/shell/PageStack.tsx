@@ -8,6 +8,7 @@ import { MemoryMeetingsPage } from "@/components/pages/MemoryMeetingsPage";
 import { SettingsVaultPage } from "@/components/pages/SettingsVaultPage";
 import { PortalTargetProvider } from "@/components/ui/portal";
 import { Freeze } from "./Freeze";
+import { WorkspaceErrorBoundary } from "./WorkspaceErrorBoundary";
 import { useNavigation, type PageId } from "./navigation";
 
 const PAGES: Record<PageId, React.ComponentType> = {
@@ -68,7 +69,9 @@ const PageLayer: React.FC<{
     >
       <div className="page-layer-content min-h-full">
         <PortalTargetProvider value={portalRoot}>
-          <Freeze freeze={!active}>{children}</Freeze>
+          <WorkspaceErrorBoundary workspaceName={id}>
+            <Freeze freeze={!active}>{children}</Freeze>
+          </WorkspaceErrorBoundary>
         </PortalTargetProvider>
       </div>
       <div ref={setPortalRoot} className="page-layer-portal" />
