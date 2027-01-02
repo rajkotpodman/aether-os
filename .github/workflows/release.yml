@@ -1,0 +1,125 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    name: Build & Publish Windows Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $t = "${{ github.ref_name }}"
+          } elseif ("${{ inputs.tag }}") {
+            $t = "${{ inputs.tag }}"
+          } else {
+            $t = "v1.0.0"
+          }
+          "tag=$t" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        shell: pwsh
+        run: npm ci
+
+      - name: Run Node unit tests
+        shell: pwsh
+        run: node --test desktop-app/src/lib/*.test.ts
+
+      - name: Build frontend
+        shell: pwsh
+        run: npm run build --workspace=aether-os
+
+      - name: Test pc-robot Rust crate
+        shell: pwsh
+        working-directory: desktop-app/crates/pc-robot
+        run: cargo test
+
+      - name: Build Tauri Windows installers (NSIS & MSI)
+        shell: pwsh
+        working-directory: desktop-app
+        run: npx tauri build --bundles nsis,msi
+
+      - name: Stage release binaries, portable bundle & SHA256SUMS
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.tag.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+
+          Get-ChildItem -Path "desktop-app/src-tauri/target/release/bundle" -Recurse -Include *.exe,*.msi | ForEach-Object {
+            Copy-Item $_.FullName -Destination "release-assets/$($_.Name)" -Force
+          }
+
+          $portDir = "portable_stage/AetherOS-$tag-Windows-Portable"
+          New-Item -ItemType Directory -Force -Path "$portDir/desktop-app" | Out-Null
+          Copy-Item -Recurse -Force "desktop-app/dist" "$portDir/desktop-app/dist"
+          Copy-Item -Force "server.ts", "package.json", "package-lock.json", "README.md", "LICENSE" "$portDir/"
+          @"
+          @echo off
+          cd /d "%~dp0"
+          if not exist node_modules (
+            echo Installing runtime dependencies...
+            call npm install --omit=dev
+          )
+          start "" http://localhost:3000
+          npx tsx server.ts
+          "@ | Set-Content -Path "$portDir/Start-AetherOS.bat" -Encoding ASCII
+
+          Compress-Archive -Path "$portDir" -DestinationPath "release-assets/AetherOS-$tag-Windows-Portable.zip" -Force
+
+          Set-Location release-assets
+          Get-FileHash * -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([System.IO.Path]::GetFileName($_.Path))" } | Set-Content -Path "SHA256SUMS.txt" -Encoding ASCII
+          Get-ChildItem | Select-Object Name, Length
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: "AetherOS ${{ steps.tag.outputs.tag }}"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            release-assets/*.exe
+            release-assets/*.msi
+            release-assets/*.zip
+            release-assets/SHA256SUMS.txt
+          body: |
+            ## AetherOS ${{ steps.tag.outputs.tag }} — Local-First Autonomous Windows AI Desktop OS
+
+            Built for real **8 GB RAM PCs** by **Jignesh Kariya (`@rajkotpodman`)**.
+
+            ### Downloads
+            - **Windows Installer (`.exe` / `.msi`)** — Native Tauri 2 desktop app with Always-On Floating Avatar & Stealth Mode (`WDA_EXCLUDEFROMCAPTURE`)
+            - **Portable Web+Server Bundle (`.zip`)** — Unzip, run `Start-AetherOS.bat`, and open `http://localhost:3000`
+            - **`SHA256SUMS.txt`** — SHA-256 checksums for all release assets

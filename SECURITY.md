@@ -1,12 +1,17 @@
 # Security Policy
 
-## Reporting a Vulnerability
-
-If you discover a security vulnerability in **AetherOS**, please report it responsibly to **Jignesh Kariya** by opening a private security advisory on GitHub rather than a public issue.
-
 ## Built-In Security Architecture
 
-- **4-Tier Safety Gate:** Tier 3 destructive commands (`format`, `diskpart`, `bcdedit`, `reg delete`, recursive root/system deletions) are hard-blocked; Tier 2 mutations require explicit user confirmation.
-- **GGUF Supply-Chain Malware Radar:** Inspects GGUF v2/v3 headers for unexpected trailing bytes and scans `chat_template` for injection/payloads before loading.
-- **Local OpenAI Gateway Protection:** Bound strictly to `127.0.0.1` with Host-header DNS-rebinding rejection (`HTTP 403`).
-- **Secret Redaction:** `redactSecrets()` scrubs API keys (`gsk_`, `sk-`, `AIza`, `hf_`, `fc-`, `Bearer`) from logs, LLM context, and saved playbooks.
+- **4-Tier Safety Gate (`agentSafety.ts`):**
+  - **Tier 0 (Read-Only):** Allowed automatically (directory listings, hardware telemetry, status checks).
+  - **Tier 1 (Reversible Local):** Allowed with audit logging.
+  - **Tier 2 (Mutating / External):** Requires explicit user approval (software installs, git clones, file writes, workflow deploys).
+  - **Tier 3 (Destructive):** Hard-blocked (`format`, `diskpart`, `reg delete`, recursive system/wildcard `del /f /q *`, protected paths).
+- **Secret Protection:** `.env`, `logs/`, `*.db`, and `*.jsonl` are gitignored; `redactSecrets()` scrubs `gsk_`, `hf_`, `AIza`, `sk-`, `fc-`, and Bearer tokens from logs; `.aetherpack.json` exports strip all credentials (`secretsStripped: true`).
+- **Path Traversal Guard:** `/api/media/:filename` strictly resolves basenames within `logs/media/` and rejects `..` / `%2F` / `%5C` traversal attempts.
+- **DNS-Rebinding Guard (`127.0.0.1:1337`):** The Local OpenAI Gateway rejects any non-localhost `Host` header with `HTTP 403 Forbidden`.
+- **GGUF Malware Radar (`ggufRadar.ts`):** Inspects GGUF headers, trailing bytes, and `tokenizer.chat_template` for Jinja SSTI / command-execution payloads before activation.
+
+## Reporting a Vulnerability
+
+Please report security issues privately by opening a GitHub Security Advisory on `https://github.com/rajkotpodman/aether-os/security/advisories/new` rather than posting exploit details in public issues.

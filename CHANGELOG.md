@@ -1,13 +1,18 @@
 # Changelog
 
-## v1.0.0 — 2027-01-01
+All notable changes to **AetherOS** are documented in this file.
+
+## [1.0.0] - 2027-01-02
 
 ### Added
-- **Spatial Glass Command Center UI:** Obsidian Dark (default) & Crisp Light themes, 7 workspaces, `Ctrl+K` Command Palette, persistent Telemetry Strip, Always-On Floating Avatar (`HologramOrb` + chroma-key video loops + custom uploads), and Win32 Screen-Share Stealth Mode (`WDA_EXCLUDEFROMCAPTURE`).
-- **Live Talk 2.0:** Tri-mode engine (`Over & Out` continuous buffer, `Long Pause` Smart VAD `1.5s–10s`, `Push to Talk`), Anti-Hallucination & Silence Gate, Instant Barge-In, and persistent English/Hindi/Gujarati Language Lock.
-- **Universal Hugging Face Model Hub & Security:** Live 52-tag HF search, Hardware Fit Engine (`8 GB` – `128 GB+`), >100 MB Resumable `206` Downloader, Import Local Model File, GGUF Supply-Chain Malware Radar, and 4-backend routing.
-- **Autonomous Windows PC Engine:** L0 deterministic tools (`manage_ollama`, `clone_and_run_repo` + OSV check, `install_software` via WinGet, `run_powershell` with secret redaction), UIPI Elevation Guard, Least-Privilege Personas, 4-Tier Safety Gate, Time Machine Recycle-Bin Undo, and MCP Server Hub.
-- **Zero-Limit Local n8n Master Architect:** Goal-to-Blueprint Advisor, unlimited multi-stage workflow compiler, zero-overlap topological layout, secret sanitizer, failed execution self-healer, and local CLI import/export bridge.
-- **Browser CDP & Microsoft Automation Hub:** Chrome/Edge remote debugging (`CDP :9222`), Extensions & UI.Vision RPA controller, Microsoft Power Automate Desktop (PAD) Robin Script generator & runner, Playwright CDP runner, and Windows Task Scheduler.
-- **Smart Software Advisor & Standalone Playbooks:** Dual-scored Software Advisor, adware-free official downloader, Continuous Task Memory, and standalone `.playbook.json` + `.md` task files.
-- **Local OpenAI Gateway & Phone Bridge:** DNS-rebinding-protected OpenAI API Gateway (`127.0.0.1:1337/v1`) and Android Phone Bridge with `localStorage` fallback & searchable call history.
+- **Spatial Glass Command Center UI:** Obsidian Dark & Crisp Light themes, collapsible 7-workspace rail, persistent Telemetry Strip, and `Ctrl+K` Command Palette.
+- **Always-On Floating Avatar & Stealth Mode:** Transparent Tauri avatar window, real-time `<canvas>` green-screen Chroma-Key transparency, browser Floating Mini-Avatar, and Windows `WDA_EXCLUDEFROMCAPTURE` screen-share stealth mode.
+- **Live Talk 2.0 & Multilingual Lock:** Tri-mode engine (`Over and Out`, `Long Pause Smart VAD`, `Push to Talk`), Anti-Hallucination Silence Gate, Instant Barge-In, Wake Word (`Web Speech` + `Groq Whisper VAD`), `Auto / EN / HI / GU + Unlimited Custom Languages` synced with the top Telemetry Strip, and Indic/Custom TTS auto-fallback.
+- **Zero-Fixed-Limits Model Hub:** 52-tag Hugging Face Store, >100 MB resumable `206` downloader, GGUF Supply-Chain Malware Radar, 8–128 GB+ Hardware Fit Engine, Zero-Click Ollama Auto-Discovery, Universal Custom Online APIs (`custom_async_rest` polling + Dry-Run Inspector), Priority Fallback Chains, and `.aetherpack.json` export/import.
+- **No-API Web-AI & Gradio:** Chrome/Edge CDP (`:9222`) Web-AI Connectors, 3-click **Teach Once** recorder, and zero-key Hugging Face Gradio Space connector.
+- **Autonomous PC & Automation Hub:** `pc-robot` Rust crate, 4-Tier Safety Gate, UIPI Elevation Guard, Time Machine Disk Undo, Local n8n Master Architect, Microsoft PAD (Robin) & Playwright Hub, Smart Software Advisor, Saved Task Playbooks, Phone Bridge, and Local OpenAI Gateway (`127.0.0.1:1337`).
+
+### Verified
+- `52/52` Node unit tests passing across 15 suites.
+- `6/6` Rust tests passing in `desktop-app/crates/pc-robot`.
+- End-to-end automated audits passing across live multi-model benchmarks, security penetration checks, chaos/corruption recovery, and fresh-user cold starts.

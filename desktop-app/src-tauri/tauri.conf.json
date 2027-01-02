@@ -68,7 +68,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDczRDFGREZGODc3ODAzODEKUldTQkEzaUgvLzNSYzRMakMrcU5PNGRWOHZZTFJzZUx1dWE0Wi9kNjViRUZheWhSU2pOcnRIeVMK",
       "endpoints": [
-        "https://github.com/rajkotpodman/ai-voice-assistant/releases/latest/download/latest.json"
+        "https://github.com/rajkotpodman/aether-os/releases/latest/download/latest.json"
       ]
     }
   }

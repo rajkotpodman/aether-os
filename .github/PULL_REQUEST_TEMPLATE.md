@@ -1,10 +1,8 @@
 ## Summary
-
-Describe what this PR changes and why.
+<!-- Describe what this PR changes and why. -->
 
 ## Checklist
-
-- [ ] No API keys, `.env` files, `logs/`, `*.jsonl`, or large model binaries are included
-- [ ] Tested locally (`npm run build` in `desktop-app/` and/or `cargo test` / `pytest`)
-- [ ] Updated relevant documentation in `README.md` or `docs/` if behavior changed
-- [ ] Preserved `Ctrl+Shift+X` kill switch and destructive-command safeguards
+- [ ] `npm run build --workspace=aether-os` passes with 0 errors
+- [ ] `node --test desktop-app/src/lib/*.test.ts` passes 100%
+- [ ] `cargo check && cargo test` in `desktop-app/crates/pc-robot` passes
+- [ ] Zero API keys, `.env`, or `logs/` files included
