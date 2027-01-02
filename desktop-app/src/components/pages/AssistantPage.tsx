@@ -7,6 +7,7 @@ import { commands } from "@/bindings";
 import { isRealTauri } from "@/lib/runtime";
 import { publishAvatarState } from "@/lib/avatarState";
 import { acquireMicLock, forceReleaseMicLock, releaseMicLock } from "@/lib/micLock";
+import type { CustomLanguageDef, CustomQuickMacro } from "@/lib/customRegistry";
 import {
   getPairedTtsVoice,
   isHallucinatedOrSilentTranscript,
@@ -82,6 +83,13 @@ interface ChatMessage {
     steps: unknown[];
   } | null;
   nextSuggestedActions?: string[];
+  mediaOutputs?: Array<{
+    kind: "image" | "audio" | "video" | "file" | "json";
+    url?: string;
+    text?: string;
+    filename?: string;
+    providerLabel?: string;
+  }>;
 }
 
 interface ConfigStatus {
@@ -267,6 +275,28 @@ export const AssistantPage: React.FC = () => {
   const [wakeErrorMsg, setWakeErrorMsg] = useState<string | null>(null);
   const [wakeLastHeard, setWakeLastHeard] = useState<string | null>(null);
   const wakeLastHeardTimerRef = useRef<number | null>(null);
+  const [customLanguages, setCustomLanguages] = useState<CustomLanguageDef[]>([]);
+  const [activeCustomLangId, setActiveCustomLangId] = useState<string | null>(null);
+  const [addingCustomLang, setAddingCustomLang] = useState(false);
+  const [newLangName, setNewLangName] = useState("");
+  const [newLangLocale, setNewLangLocale] = useState("es-ES");
+  const [newLangVoice, setNewLangVoice] = useState("af_heart");
+  const [newLangInstr, setNewLangInstr] = useState("");
+  const [customMacros, setCustomMacros] = useState<CustomQuickMacro[]>([]);
+  const [addingMacro, setAddingMacro] = useState(false);
+  const [newMacroLabel, setNewMacroLabel] = useState("");
+  const [newMacroPrompt, setNewMacroPrompt] = useState("");
+
+  useEffect(() => {
+    void fetch("/api/registry")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const reg = (d as { registry?: { customLanguages?: CustomLanguageDef[]; customQuickMacros?: CustomQuickMacro[] } } | null)?.registry;
+        if (reg?.customLanguages) setCustomLanguages(reg.customLanguages);
+        if (reg?.customQuickMacros) setCustomMacros(reg.customQuickMacros);
+      })
+      .catch(() => {});
+  }, []);
 
   const liveTalkPrefsRef = useRef(liveTalkPrefs);
   liveTalkPrefsRef.current = liveTalkPrefs;
@@ -2233,6 +2263,53 @@ export const AssistantPage: React.FC = () => {
                           ))}
                         </div>
                       )}
+                      {msg.mediaOutputs && msg.mediaOutputs.length > 0 && (
+                        <div className="mt-2 space-y-2">
+                          {msg.mediaOutputs.map((mo, mIdx) => (
+                            <div key={mIdx} className="rounded-xl border border-hairline bg-canvas p-2.5 text-xs">
+                              {mo.providerLabel && (
+                                <div className="mb-1 text-[10px] font-semibold text-accent">
+                                  Via: {mo.providerLabel}
+                                </div>
+                              )}
+                              {mo.kind === "image" && mo.url && (
+                                <div className="space-y-1.5">
+                                  <img src={mo.url} alt={mo.filename || "Generated"} className="max-h-64 rounded-lg border border-hairline" />
+                                  <a href={mo.url} download={mo.filename || "image.png"} target="_blank" rel="noreferrer" className="inline-block rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-accent hover:underline">
+                                    Download Image
+                                  </a>
+                                </div>
+                              )}
+                              {mo.kind === "audio" && mo.url && (
+                                <div className="space-y-1.5">
+                                  <audio controls src={mo.url} className="w-full" />
+                                  <a href={mo.url} download={mo.filename || "audio.mp3"} target="_blank" rel="noreferrer" className="inline-block rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-accent hover:underline">
+                                    Download Audio
+                                  </a>
+                                </div>
+                              )}
+                              {mo.kind === "video" && mo.url && (
+                                <div className="space-y-1.5">
+                                  <video controls src={mo.url} className="max-h-64 w-full rounded-lg border border-hairline" />
+                                  <a href={mo.url} download={mo.filename || "video.mp4"} target="_blank" rel="noreferrer" className="inline-block rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-accent hover:underline">
+                                    Download Video
+                                  </a>
+                                </div>
+                              )}
+                              {(mo.kind === "json" || mo.kind === "file") && (
+                                <details className="text-[11px]">
+                                  <summary className="cursor-pointer font-medium text-ink">
+                                    {mo.filename || "Output Payload"}
+                                  </summary>
+                                  <pre className="mt-1 max-h-40 overflow-auto rounded bg-black/40 p-2 font-mono text-[10px] text-slate-200">
+                                    {mo.text}
+                                  </pre>
+                                </details>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       {msg.uipiAlert?.handoff_required && (
                         <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/12 px-2.5 py-1.5 text-xs text-amber-300">
                           <strong>UAC / Elevated Window Handoff:</strong> {msg.uipiAlert.message}
@@ -2423,7 +2500,7 @@ export const AssistantPage: React.FC = () => {
                         }
                       }}
                       className={`cursor-pointer rounded-lg px-2 py-1 text-xs font-medium transition ${
-                        liveTalkPrefs.languageLock === l.id
+                        !activeCustomLangId && liveTalkPrefs.languageLock === l.id
                           ? "border border-accent/50 bg-accent/15 text-accent"
                           : "bg-surface text-muted hover:text-ink"
                       }`}
@@ -2431,8 +2508,159 @@ export const AssistantPage: React.FC = () => {
                       {l.label}
                     </button>
                   ))}
+                  {customLanguages.map((cl) => (
+                    <button
+                      key={cl.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveCustomLangId(cl.id);
+                        setSelectedVoice(cl.ttsVoice || "af_heart");
+                        setVoiceStatus(`Custom Language: ${cl.name} (${cl.sttLocale})`);
+                      }}
+                      className={`cursor-pointer rounded-lg px-2 py-1 text-xs font-medium transition ${
+                        activeCustomLangId === cl.id
+                          ? "border border-accent/50 bg-accent/15 text-accent"
+                          : "bg-surface text-muted hover:text-ink"
+                      }`}
+                    >
+                      {cl.name}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    data-testid="add-custom-language-btn"
+                    onClick={() => setAddingCustomLang((v) => !v)}
+                    className="cursor-pointer rounded-lg border border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-accent hover:border-accent/50"
+                  >
+                    + Add Custom Language
+                  </button>
                 </div>
               </div>
+
+              {addingCustomLang && (
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-hairline bg-canvas/80 p-3 md:grid-cols-5">
+                  <input
+                    type="text"
+                    value={newLangName}
+                    onChange={(e) => setNewLangName(e.target.value)}
+                    placeholder="Name (e.g. Marathi, Spanish)"
+                    className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={newLangLocale}
+                    onChange={(e) => setNewLangLocale(e.target.value)}
+                    placeholder="BCP-47 Locale (mr-IN, es-ES)"
+                    className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={newLangVoice}
+                    onChange={(e) => setNewLangVoice(e.target.value)}
+                    placeholder="TTS Voice ID"
+                    className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={newLangInstr}
+                    onChange={(e) => setNewLangInstr(e.target.value)}
+                    placeholder="Reply instruction (optional)"
+                    className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!newLangName.trim()) return;
+                      const item: CustomLanguageDef = {
+                        id: `lang-${Date.now()}`,
+                        name: newLangName.trim(),
+                        sttLocale: newLangLocale.trim() || "en-IN",
+                        ttsVoice: newLangVoice.trim() || "af_heart",
+                        replyInstruction: newLangInstr.trim() || `Reply strictly in ${newLangName.trim()}.`,
+                      };
+                      const r = await fetch("/api/registry/items", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ bucket: "customLanguages", action: "add", item }),
+                      });
+                      if (r.ok) {
+                        setCustomLanguages((prev) => [...prev, item]);
+                        setActiveCustomLangId(item.id);
+                        setNewLangName("");
+                        setAddingCustomLang(false);
+                      }
+                    }}
+                    className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-primary"
+                  >
+                    Save Language
+                  </button>
+                </div>
+              )}
+
+              {/* Custom Quick Prompt Macros */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {customMacros.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => void sendPromptText(m.prompt)}
+                    className="cursor-pointer rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
+                    title={m.prompt}
+                  >
+                    ⚡ {m.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setAddingMacro((v) => !v)}
+                  className="cursor-pointer rounded-full border border-hairline bg-canvas px-2.5 py-1 text-[11px] text-muted hover:text-accent"
+                >
+                  + Add Quick Macro
+                </button>
+              </div>
+              {addingMacro && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-canvas/80 p-2.5">
+                  <input
+                    type="text"
+                    value={newMacroLabel}
+                    onChange={(e) => setNewMacroLabel(e.target.value)}
+                    placeholder="Macro Label (e.g. Morning Briefing)"
+                    className="rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={newMacroPrompt}
+                    onChange={(e) => setNewMacroPrompt(e.target.value)}
+                    placeholder="Prompt text..."
+                    className="min-w-[220px] flex-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs text-ink"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!newMacroLabel.trim() || !newMacroPrompt.trim()) return;
+                      const item: CustomQuickMacro = {
+                        id: `macro-${Date.now()}`,
+                        label: newMacroLabel.trim(),
+                        prompt: newMacroPrompt.trim(),
+                      };
+                      const r = await fetch("/api/registry/items", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ bucket: "customQuickMacros", action: "add", item }),
+                      });
+                      if (r.ok) {
+                        setCustomMacros((prev) => [...prev, item]);
+                        setNewMacroLabel("");
+                        setNewMacroPrompt("");
+                        setAddingMacro(false);
+                      }
+                    }}
+                    className="cursor-pointer rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-on-primary"
+                  >
+                    Save Macro
+                  </button>
+                </div>
+              )}
 
               {/* Mode-specific controls: Over & Out Triggers OR Smart VAD Timeout */}
               {liveTalkPrefs.mode === "over_and_out" && (

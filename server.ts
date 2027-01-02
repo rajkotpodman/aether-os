@@ -28,6 +28,30 @@ import {
   type CustomProvidersStore,
 } from "./desktop-app/src/lib/customProviders.ts";
 import {
+  createEmptyRegistry,
+  evaluatePollStep,
+  executeFallbackChain,
+  exportConfigPack,
+  extractByDotPath,
+  getAllCategories,
+  importConfigPack,
+  renderJsonTemplate,
+  type AetherCustomRegistry,
+  type FallbackChainEntry,
+  type GradioSpaceConfig,
+  type WebAiConnector,
+} from "./desktop-app/src/lib/customRegistry.ts";
+import {
+  buildTeachOnceOverlayScript,
+  DEFAULT_WEB_AI_TEMPLATES,
+  detectWebAiHandoff,
+} from "./desktop-app/src/lib/webAiConnector.ts";
+import {
+  parseGradioInfo,
+  parseGradioSseEvents,
+  resolveGradioHost,
+} from "./desktop-app/src/lib/gradioConnector.ts";
+import {
   classifyToolRisk,
   isApprovalUtterance,
   isProtectedSystemPath,
@@ -206,11 +230,43 @@ function saveCustomProvidersStore(store: CustomProvidersStore): CustomProvidersS
   return store;
 }
 
-function getActiveCustomProfile(category: AiCategoryId): CustomProviderProfile | null {
+function getActiveCustomProfile(category: string): CustomProviderProfile | null {
   const store = loadCustomProvidersStore();
   const activeId = store.activeByCategory[category];
   if (!activeId) return null;
   return store.profiles.find((p) => p.id === activeId) ?? null;
+}
+
+const CUSTOM_REGISTRY_PATH = path.join(__dirname, "logs", "aether_custom_registry.json");
+
+function loadCustomRegistry(): AetherCustomRegistry {
+  const empty = createEmptyRegistry();
+  try {
+    if (!fs.existsSync(CUSTOM_REGISTRY_PATH)) {
+      return { ...empty, webAiConnectors: [...DEFAULT_WEB_AI_TEMPLATES] };
+    }
+    const raw = JSON.parse(fs.readFileSync(CUSTOM_REGISTRY_PATH, "utf8")) as Partial<AetherCustomRegistry>;
+    return {
+      ...empty,
+      ...raw,
+      webAiConnectors:
+        Array.isArray(raw.webAiConnectors) && raw.webAiConnectors.length > 0
+          ? raw.webAiConnectors
+          : [...DEFAULT_WEB_AI_TEMPLATES],
+    };
+  } catch {
+    return { ...empty, webAiConnectors: [...DEFAULT_WEB_AI_TEMPLATES] };
+  }
+}
+
+function saveCustomRegistry(next: AetherCustomRegistry): AetherCustomRegistry {
+  try {
+    fs.mkdirSync(path.dirname(CUSTOM_REGISTRY_PATH), { recursive: true });
+    fs.writeFileSync(CUSTOM_REGISTRY_PATH, JSON.stringify(next, null, 2), "utf8");
+  } catch {
+    // ignore disk errors
+  }
+  return next;
 }
 
 function loadProviderConfig(): ProviderConfigFile {
@@ -1579,6 +1635,23 @@ const PC_ASSISTANT_TOOLS = [
   {
     type: "function",
     function: {
+      name: "run_category_model",
+      description:
+        "Execute ANY built-in or user-created custom AI category (e.g. image_gen, video_gen, music_gen, 3d_gen, vision, tts) using its Priority Fallback Chain (Custom API / Async REST / Web-AI CDP / Gradio Space).",
+      parameters: {
+        type: "object",
+        properties: {
+          categoryId: { type: "string" },
+          prompt: { type: "string" },
+          inputUrl: { type: "string" },
+        },
+        required: ["categoryId", "prompt"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "generate_video",
       description: "Generate a short video clip via local ComfyUI/worker sidecar (runs VRAM handoff first).",
       parameters: {
@@ -2257,6 +2330,14 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
     if (name === "get_continuous_task_context") {
       const st = loadContinuousTaskState(CONTINUOUS_TASKS_FILE);
       return JSON.stringify(st);
+    }
+
+    if (name === "run_category_model") {
+      const catId = String(args.categoryId ?? "assistant").trim();
+      const pText = String(args.prompt ?? "").trim();
+      const inUrl = typeof args.inputUrl === "string" ? args.inputUrl.trim() : undefined;
+      const out = await executeCategoryWithFallback(catId, pText, inUrl);
+      return JSON.stringify(out);
     }
 
     if (name === "generate_image" || name === "generate_video") {
@@ -3067,13 +3148,19 @@ app.post(
         /\bplay\s+(a\s+|any\s+|some\s+)?(song|songs|music|video|track|dj)\b/i.test(prompt)) &&
       !/\b(don't|do not|not|never|stop|mat|nahi)\s+(play|open)\b/i.test(prompt);
 
+    const allCats = getAllCategories(loadCustomRegistry());
+    const catCatalogSummary = allCats
+      .map((c) => `${c.id} (${c.shortLabel}: ${c.inputType}->${c.outputType})`)
+      .join(", ");
+
     const history = sanitizeHistory(body.history);
     const systemPrompt =
       typeof body.systemPrompt === "string" && body.systemPrompt.trim()
         ? body.systemPrompt.trim().slice(0, 2000)
-        : `You are SpeakoFlow, a multilingual personal assistant (Windows PC, Chrome, and Android/BlueStacks).
-Always reply in the language the user requests or speaks (Hindi, Gujarati, or English). NEVER refuse Hindi or Gujarati and NEVER say "I can only respond in English".
+        : `You are AetherOS, a multilingual personal assistant (Windows PC, Chrome, and Android/BlueStacks).
+Always reply in the language the user requests or speaks (Hindi, Gujarati, or English, or any custom language). NEVER refuse Hindi or Gujarati and NEVER say "I can only respond in English".
 LANGUAGE LOCK: You MUST reply strictly in ${langLabel} (${preferredLanguage}). NEVER switch back to English after executing a tool.
+ACTIVE AI CATEGORIES (use run_category_model(categoryId, prompt) for specialized/custom categories): ${catCatalogSummary}
 RULES:
 1. Follow Plan -> Execute -> Verify -> Self-Heal using tools (list_directory, read_file_text, write_or_edit_file, read_live_screen, chrome_control, bluestacks_control, window_control, click_ui_element, open_app_or_url, control_pc_input, run_pc_command).
 2. NEVER call youtube_play, open YouTube, or play any music/song unless the user's CURRENT message explicitly asks to play music, a song, or YouTube. NEVER open Google Search unless explicitly asked to search.
@@ -5346,8 +5433,9 @@ app.post(
   "/api/providers/custom/activate",
   express.json({ limit: "16kb" }),
   (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { category?: AiCategoryId; profileId?: string | null };
-    if (!body.category || !AI_CATEGORIES.some((c) => c.id === body.category)) {
+    const body = (req.body ?? {}) as { category?: string; profileId?: string | null };
+    const allCats = getAllCategories(loadCustomRegistry());
+    if (!body.category || !allCats.some((c) => c.id === body.category)) {
       res.status(400).json({ error: "Invalid AI category." });
       return;
     }
@@ -5524,6 +5612,799 @@ app.post(
         message: redactSecrets(err instanceof Error ? err.message : "Connection test failed"),
       });
     }
+  },
+);
+
+// ============================================================================
+// Universal Dynamic Registry, Async Polling, Fallback Chains, Web-AI CDP, Gradio & Config Pack
+// ============================================================================
+
+let activeTeachTabWsUrl: string | null = null;
+
+async function executeCustomProfileCall(
+  profile: CustomProviderProfile,
+  prompt: string,
+  inputUrl?: string,
+): Promise<{
+  ok: boolean;
+  status?: number;
+  output?: unknown;
+  text?: string;
+  mediaUrl?: string;
+  raw?: unknown;
+  error?: string;
+}> {
+  const endpoint = buildProviderEndpoint(profile, "chat");
+  const headers = buildProviderHeaders(profile);
+  const payload =
+    profile.protocol === "custom_async_rest" || profile.protocol === "custom_rest"
+      ? renderJsonTemplate(profile.requestTemplate || "", {
+          prompt,
+          model: profile.modelId,
+          input_url: inputUrl,
+        })
+      : profile.protocol === "anthropic"
+        ? {
+            model: profile.modelId || "claude-sonnet-4-20250514",
+            max_tokens: 1024,
+            messages: [{ role: "user", content: prompt }],
+          }
+        : profile.protocol === "fal"
+          ? { prompt, ...(inputUrl ? { image_url: inputUrl } : {}) }
+          : profile.protocol === "replicate"
+            ? { version: profile.modelId, input: { prompt, ...(inputUrl ? { image: inputUrl } : {}) } }
+            : {
+                model: profile.modelId,
+                messages: [{ role: "user", content: prompt }],
+              };
+
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(30000),
+  });
+  const rawText = await resp.text().catch(() => "");
+  let rawJson: unknown = rawText;
+  try {
+    rawJson = JSON.parse(rawText);
+  } catch {
+    // keep rawText
+  }
+  if (!resp.ok) {
+    return {
+      ok: false,
+      status: resp.status,
+      raw: rawJson,
+      error: redactSecrets(`HTTP ${resp.status}: ${rawText.slice(0, 240)}`),
+    };
+  }
+
+  // Async Job Polling Protocol
+  if (profile.asyncPoll?.enabled && profile.asyncPoll.statusUrlTemplate) {
+    const jobId = String(extractByDotPath(rawJson, profile.asyncPoll.jobIdPath || "id") ?? "");
+    if (jobId) {
+      const statusUrl = profile.asyncPoll.statusUrlTemplate
+        .replace(/\{\{\s*baseUrl\s*\}\}/g, profile.baseUrl)
+        .replace(/\{\{\s*job_id\s*\}\}/g, encodeURIComponent(jobId));
+      const interval = Math.max(500, profile.asyncPoll.pollIntervalMs || 2500);
+      const maxWait = Math.min(180000, Math.max(5000, profile.asyncPoll.maxWaitMs || 180000));
+      const deadline = Date.now() + maxWait;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, interval));
+        const pResp = await fetch(statusUrl, {
+          method: "GET",
+          headers,
+          signal: AbortSignal.timeout(12000),
+        });
+        const pJson = await pResp.json().catch(() => ({}));
+        const state = evaluatePollStep(pJson, profile.asyncPoll);
+        if (state === "done") {
+          rawJson = pJson;
+          break;
+        }
+        if (state === "failed") {
+          return {
+            ok: false,
+            status: 500,
+            raw: pJson,
+            error: redactSecrets(`Async job ${jobId} failed`),
+          };
+        }
+      }
+    }
+  }
+
+  const extracted = profile.responseDotPath
+    ? extractByDotPath(rawJson, profile.responseDotPath)
+    : extractByDotPath(rawJson, "choices.0.message.content") ??
+      extractByDotPath(rawJson, "data.0.url") ??
+      extractByDotPath(rawJson, "content.0.text") ??
+      rawJson;
+
+  const strVal = typeof extracted === "string" ? extracted : JSON.stringify(extracted);
+  const mediaUrl = /^https?:\/\/\S+/i.test(strVal) ? strVal.trim() : undefined;
+  return {
+    ok: true,
+    status: resp.status,
+    output: extracted,
+    text: mediaUrl ? undefined : strVal,
+    mediaUrl,
+    raw: rawJson,
+  };
+}
+
+async function executeGradioSpace(
+  space: GradioSpaceConfig,
+  dataArgs: unknown[],
+): Promise<{
+  ok: boolean;
+  text?: string;
+  mediaUrls?: string[];
+  data?: unknown[];
+  error?: string;
+}> {
+  const host = space.resolvedHost || resolveGradioHost(space.spaceUrlOrSlug);
+  if (!host) return { ok: false, error: "Invalid Gradio Space host." };
+  const token = getEffectiveHfToken();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token && host.includes(".hf.space")) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const ep = space.endpointName.startsWith("/") ? space.endpointName : `/${space.endpointName}`;
+  const prefixes = space.apiPrefix === "" ? ["", "/gradio_api"] : ["/gradio_api", ""];
+
+  for (const prefix of prefixes) {
+    try {
+      const postUrl = `${host}${prefix}/call${ep}`;
+      const pResp = await fetch(postUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ data: dataArgs }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!pResp.ok) continue;
+      const pJson = (await pResp.json()) as { event_id?: string };
+      if (!pJson.event_id) continue;
+
+      const sseUrl = `${host}${prefix}/call${ep}/${encodeURIComponent(pJson.event_id)}`;
+      const sseResp = await fetch(sseUrl, {
+        method: "GET",
+        headers: token && host.includes(".hf.space") ? { Authorization: `Bearer ${token}` } : {},
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!sseResp.ok) {
+        return { ok: false, error: `Gradio SSE HTTP ${sseResp.status}` };
+      }
+      const sseText = await sseResp.text();
+      const parsed = parseGradioSseEvents(sseText);
+      if (parsed.status === "error") {
+        return { ok: false, error: parsed.error || "Gradio execution failed" };
+      }
+      return {
+        ok: true,
+        text: parsed.textOutput,
+        mediaUrls: parsed.mediaUrls,
+        data: parsed.data,
+      };
+    } catch {
+      // try next prefix
+    }
+  }
+  return { ok: false, error: `Could not invoke Gradio Space at ${host}${ep}` };
+}
+
+async function executeWebAiConnector(
+  connector: WebAiConnector,
+  prompt: string,
+): Promise<{
+  ok: boolean;
+  text?: string;
+  mediaUrl?: string;
+  handoffRequired?: boolean;
+  handoffReason?: string;
+  error?: string;
+}> {
+  const cdp = await probeCdpStatus();
+  if (!cdp.connected) {
+    return {
+      ok: false,
+      handoffRequired: true,
+      handoffReason: "Chrome/Edge Debug (:9222) is offline. Launch Chrome Debug in Autonomous Studio or Model Hub.",
+      error: "Chrome CDP (:9222) is not running.",
+    };
+  }
+  const tabs = (cdp.tabs as Array<{ id: string; url: string; type: string; webSocketDebuggerUrl?: string }>)
+    .filter((t) => t.type === "page" && t.webSocketDebuggerUrl);
+  let target = tabs.find((t) => {
+    try {
+      return new URL(t.url).hostname === new URL(connector.url).hostname;
+    } catch {
+      return false;
+    }
+  }) ?? tabs[0];
+
+  if (!target?.webSocketDebuggerUrl) {
+    return { ok: false, error: "No open Chrome Debug tab available." };
+  }
+
+  try {
+    if (!target.url.startsWith(connector.url.slice(0, 20))) {
+      await sendCdpWsCommand(target.webSocketDebuggerUrl, "Page.navigate", { url: connector.url });
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    const probeRes = (await sendCdpWsCommand(target.webSocketDebuggerUrl, "Runtime.evaluate", {
+      expression: `(() => ({
+        text: (document.body.innerText || '').slice(0, 2500),
+        hasPrompt: Boolean(document.querySelector(${JSON.stringify(connector.promptSelector)}))
+      }))()`,
+      returnByValue: true,
+    })) as { result?: { value?: { text?: string; hasPrompt?: boolean } } };
+
+    const info = probeRes?.result?.value ?? { text: "", hasPrompt: false };
+    const handoff = detectWebAiHandoff(info.text || "", Boolean(info.hasPrompt));
+    if (handoff.handoffRequired) {
+      return {
+        ok: false,
+        handoffRequired: true,
+        handoffReason: `${handoff.reason} (${connector.name})`,
+        error: handoff.reason,
+      };
+    }
+
+    await sendCdpWsCommand(target.webSocketDebuggerUrl, "Runtime.evaluate", {
+      expression: `(() => {
+        const el = document.querySelector(${JSON.stringify(connector.promptSelector)});
+        if (!el) return false;
+        el.focus();
+        if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+          el.value = ${JSON.stringify(prompt)};
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        } else {
+          el.textContent = ${JSON.stringify(prompt)};
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, data: ${JSON.stringify(prompt)} }));
+        }
+        const btn = ${connector.submitSelector ? `document.querySelector(${JSON.stringify(connector.submitSelector)})` : "null"};
+        if (btn) btn.click();
+        else if (${Boolean(connector.submitByEnter)}) {
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+        }
+        return true;
+      })()`,
+      returnByValue: true,
+    });
+
+    await new Promise((r) => setTimeout(r, Math.min(8000, connector.timeoutMs || 8000)));
+    const outRes = (await sendCdpWsCommand(target.webSocketDebuggerUrl, "Runtime.evaluate", {
+      expression: `(() => {
+        const nodes = document.querySelectorAll(${JSON.stringify(connector.resultSelector)});
+        const last = nodes.length ? nodes[nodes.length - 1] : null;
+        const mediaEl = ${connector.mediaSelector ? `document.querySelector(${JSON.stringify(connector.mediaSelector)})` : "null"};
+        return {
+          text: last ? (last.innerText || last.textContent || '').trim() : '',
+          mediaUrl: mediaEl ? (mediaEl.src || mediaEl.href || '') : ''
+        };
+      })()`,
+      returnByValue: true,
+    })) as { result?: { value?: { text?: string; mediaUrl?: string } } };
+
+    const extracted = outRes?.result?.value ?? {};
+    return {
+      ok: Boolean(extracted.text || extracted.mediaUrl),
+      text: extracted.text,
+      mediaUrl: extracted.mediaUrl || undefined,
+      error: extracted.text || extracted.mediaUrl ? undefined : "No response extracted yet.",
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Web-AI CDP execution failed" };
+  }
+}
+
+async function executeCategoryWithFallback(
+  categoryId: string,
+  prompt: string,
+  inputUrl?: string,
+) {
+  const reg = loadCustomRegistry();
+  const store = loadCustomProvidersStore();
+  let chain = reg.fallbackChains[categoryId] ?? [];
+
+  if (chain.length === 0) {
+    const activeId = store.activeByCategory[categoryId];
+    if (activeId) {
+      const prof = store.profiles.find((p) => p.id === activeId);
+      if (prof) {
+        chain = [{ id: `auto-${prof.id}`, kind: "custom_api", targetId: prof.id, label: prof.name, enabled: true }];
+      }
+    }
+  }
+
+  if (chain.length === 0) {
+    return {
+      ok: false,
+      error: `No providers configured in Priority Fallback Chain for category "${categoryId}". Add one in Model Hub.`,
+      fallbackAttempts: [],
+    };
+  }
+
+  return executeFallbackChain(chain, async (entry: FallbackChainEntry) => {
+    if (entry.kind === "custom_api") {
+      const prof = store.profiles.find((p) => p.id === entry.targetId);
+      if (!prof) return { ok: false, error: `Custom API profile ${entry.targetId} not found` };
+      const r = await executeCustomProfileCall(prof, prompt, inputUrl);
+      return { ok: r.ok, status: r.status, data: r, error: r.error };
+    }
+    if (entry.kind === "gradio") {
+      const sp = reg.gradioSpaces.find((g) => g.id === entry.targetId);
+      if (!sp) return { ok: false, error: `Gradio Space ${entry.targetId} not found` };
+      const r = await executeGradioSpace(sp, [prompt]);
+      return { ok: r.ok, data: r, error: r.error };
+    }
+    if (entry.kind === "web_ai") {
+      const wc = reg.webAiConnectors.find((w) => w.id === entry.targetId);
+      if (!wc) return { ok: false, error: `Web-AI connector ${entry.targetId} not found` };
+      const r = await executeWebAiConnector(wc, prompt);
+      return { ok: r.ok, data: r, error: r.error };
+    }
+    return { ok: false, error: `Unsupported fallback entry kind: ${entry.kind}` };
+  });
+}
+
+app.post(
+  "/api/providers/custom/dry-run",
+  express.json({ limit: "64kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Partial<CustomProviderProfile> & {
+      profileId?: string;
+      testPrompt?: string;
+    };
+    const store = loadCustomProvidersStore();
+    const existing = body.profileId ? store.profiles.find((p) => p.id === body.profileId) : undefined;
+    const profile: CustomProviderProfile = {
+      id: existing?.id ?? "dry-run",
+      name: body.name ?? existing?.name ?? "Dry Run",
+      presetId: body.presetId ?? existing?.presetId ?? "custom",
+      category: body.category ?? existing?.category ?? "assistant",
+      categories: [body.category ?? existing?.category ?? "assistant"],
+      protocol: body.protocol ?? existing?.protocol ?? "openai_compatible",
+      baseUrl: (body.baseUrl ?? existing?.baseUrl ?? "").trim(),
+      apiKey: (body.apiKey ?? "").trim() || existing?.apiKey || "",
+      modelId: (body.modelId ?? existing?.modelId ?? "").trim(),
+      customEndpointPath: body.customEndpointPath ?? existing?.customEndpointPath,
+      requestTemplate: body.requestTemplate ?? existing?.requestTemplate,
+      responseDotPath: body.responseDotPath ?? existing?.responseDotPath,
+      asyncPoll: body.asyncPoll ?? existing?.asyncPoll,
+      authHeaderStyle: body.authHeaderStyle ?? existing?.authHeaderStyle ?? "bearer",
+      authHeaderName: body.authHeaderName ?? existing?.authHeaderName,
+      authHeaderPrefix: body.authHeaderPrefix ?? existing?.authHeaderPrefix,
+      extraHeaders: body.extraHeaders ?? existing?.extraHeaders,
+      updatedAt: new Date().toISOString(),
+    };
+    if (!profile.baseUrl) {
+      res.status(400).json({ ok: false, error: "Enter a Base URL first." });
+      return;
+    }
+    const endpoint = buildProviderEndpoint(profile, "chat");
+    const headers = buildProviderHeaders(profile);
+    const redactedHeaders: Record<string, string> = {};
+    for (const [k, v] of Object.entries(headers)) {
+      redactedHeaders[k] = /^(authorization|x-api-key)$/i.test(k) ? redactSecrets(v) || "***" : v;
+    }
+    const prompt = body.testPrompt || "Hello from AetherOS Dry-Run";
+    const renderedPayload =
+      profile.protocol === "custom_async_rest" || profile.protocol === "custom_rest"
+        ? renderJsonTemplate(profile.requestTemplate || "", { prompt, model: profile.modelId })
+        : { model: profile.modelId, messages: [{ role: "user", content: prompt }] };
+    try {
+      const result = await executeCustomProfileCall(profile, prompt);
+      res.json({
+        ok: result.ok,
+        resolvedUrl: endpoint,
+        redactedHeaders,
+        renderedPayload,
+        status: result.status ?? 200,
+        extractedOutput: result.output ?? result.text ?? result.mediaUrl ?? null,
+        rawSnippet: redactSecrets(JSON.stringify(result.raw ?? "").slice(0, 600)),
+        error: result.error,
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        resolvedUrl: endpoint,
+        redactedHeaders,
+        renderedPayload,
+        error: redactSecrets(err instanceof Error ? err.message : "Dry-run failed"),
+      });
+    }
+  },
+);
+
+app.get("/api/registry", (_req: Request, res: Response) => {
+  const registry = loadCustomRegistry();
+  res.json({
+    ok: true,
+    registry,
+    allCategories: getAllCategories(registry),
+  });
+});
+
+app.post(
+  "/api/registry/categories",
+  express.json({ limit: "32kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as {
+      id?: string;
+      name?: string;
+      description?: string;
+      icon?: string;
+      inputType?: "text" | "image" | "audio" | "video" | "file" | "json";
+      outputType?: "text" | "image" | "audio" | "video" | "file" | "json";
+    };
+    const name = (body.name ?? "").trim();
+    const rawId = (body.id ?? name).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!name || !rawId) {
+      res.status(400).json({ error: "Category name and slug/id are required." });
+      return;
+    }
+    const reg = loadCustomRegistry();
+    const cat = {
+      id: rawId,
+      name,
+      shortLabel: name.slice(0, 18),
+      description: (body.description ?? `Custom AI category: ${name}`).trim(),
+      icon: body.icon || "sparkles",
+      inputType: body.inputType ?? "text",
+      outputType: body.outputType ?? "text",
+      builtin: false,
+    };
+    const existingIdx = reg.customCategories.findIndex((c) => c.id === rawId);
+    if (existingIdx >= 0) reg.customCategories[existingIdx] = cat;
+    else reg.customCategories.push(cat);
+    saveCustomRegistry(reg);
+    res.json({ ok: true, category: cat, allCategories: getAllCategories(reg) });
+  },
+);
+
+app.delete("/api/registry/categories/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.customCategories = reg.customCategories.filter((c) => c.id !== id);
+  delete reg.fallbackChains[id];
+  saveCustomRegistry(reg);
+  res.json({ ok: true, allCategories: getAllCategories(reg) });
+});
+
+app.post(
+  "/api/registry/items",
+  express.json({ limit: "64kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as {
+      bucket?: keyof AetherCustomRegistry;
+      action?: "add" | "remove";
+      item?: unknown;
+      id?: string;
+    };
+    const reg = loadCustomRegistry();
+    const bucket = body.bucket;
+    if (!bucket || !(bucket in reg)) {
+      res.status(400).json({ error: "Invalid registry bucket." });
+      return;
+    }
+    const list = reg[bucket];
+    if (!Array.isArray(list)) {
+      res.status(400).json({ error: "Bucket is not a list." });
+      return;
+    }
+    if (body.action === "remove") {
+      (reg as unknown as Record<string, unknown[]>)[bucket] = list.filter((x) => {
+        if (typeof x === "string") return x !== body.id;
+        return (x as { id?: string })?.id !== body.id;
+      });
+    } else if (body.item !== undefined) {
+      if (typeof body.item === "string") {
+        if (!list.includes(body.item as never)) list.push(body.item as never);
+      } else if (body.item && typeof body.item === "object") {
+        const obj = body.item as { id?: string };
+        if (!obj.id) obj.id = `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const idx = list.findIndex((x) => (x as { id?: string })?.id === obj.id);
+        if (idx >= 0) list[idx] = obj as never;
+        else list.push(obj as never);
+      }
+    }
+    saveCustomRegistry(reg);
+    res.json({ ok: true, registry: reg });
+  },
+);
+
+app.post(
+  "/api/registry/fallback-chain",
+  express.json({ limit: "32kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { categoryId?: string; entries?: FallbackChainEntry[] };
+    if (!body.categoryId || !Array.isArray(body.entries)) {
+      res.status(400).json({ error: "categoryId and entries[] are required." });
+      return;
+    }
+    const reg = loadCustomRegistry();
+    reg.fallbackChains[body.categoryId] = body.entries;
+    saveCustomRegistry(reg);
+    res.json({ ok: true, fallbackChains: reg.fallbackChains });
+  },
+);
+
+app.post(
+  "/api/registry/run-category",
+  express.json({ limit: "256kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { categoryId?: string; prompt?: string; inputUrl?: string };
+    if (!body.categoryId || !body.prompt) {
+      res.status(400).json({ error: "categoryId and prompt are required." });
+      return;
+    }
+    const result = await executeCategoryWithFallback(body.categoryId, body.prompt, body.inputUrl);
+    res.status(result.ok ? 200 : 502).json(result);
+  },
+);
+
+// --- Web-AI Chrome CDP Connectors & Teach Once Recorder ---
+
+app.get("/api/web-ai/connectors", (_req: Request, res: Response) => {
+  res.json({ ok: true, connectors: loadCustomRegistry().webAiConnectors });
+});
+
+app.post(
+  "/api/web-ai/connectors",
+  express.json({ limit: "32kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Partial<WebAiConnector>;
+    if (!body.name?.trim() || !body.url?.trim()) {
+      res.status(400).json({ error: "Connector name and URL are required." });
+      return;
+    }
+    const reg = loadCustomRegistry();
+    const id = body.id?.trim() || `webai-${Date.now()}`;
+    const nextConn: WebAiConnector = {
+      id,
+      name: body.name.trim(),
+      categoryId: body.categoryId || "assistant",
+      url: body.url.trim(),
+      promptSelector: body.promptSelector || "textarea",
+      submitSelector: body.submitSelector || "button[type='submit']",
+      submitByEnter: body.submitByEnter ?? true,
+      resultSelector: body.resultSelector || ".prose",
+      mediaSelector: body.mediaSelector,
+      generatingIndicatorSelector: body.generatingIndicatorSelector,
+      timeoutMs: body.timeoutMs ?? 90000,
+      responseMode: body.responseMode ?? "text",
+    };
+    const idx = reg.webAiConnectors.findIndex((c) => c.id === id);
+    if (idx >= 0) reg.webAiConnectors[idx] = nextConn;
+    else reg.webAiConnectors.unshift(nextConn);
+    saveCustomRegistry(reg);
+    res.json({ ok: true, connector: nextConn, connectors: reg.webAiConnectors });
+  },
+);
+
+app.delete("/api/web-ai/connectors/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.webAiConnectors = reg.webAiConnectors.filter((c) => c.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, connectors: reg.webAiConnectors });
+});
+
+app.post(
+  "/api/web-ai/run",
+  express.json({ limit: "128kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { connectorId?: string; prompt?: string };
+    const reg = loadCustomRegistry();
+    const conn = reg.webAiConnectors.find((c) => c.id === body.connectorId);
+    if (!conn || !body.prompt?.trim()) {
+      res.status(400).json({ error: "Valid connectorId and prompt are required." });
+      return;
+    }
+    const result = await executeWebAiConnector(conn, body.prompt.trim());
+    res.status(result.ok ? 200 : result.handoffRequired ? 409 : 502).json(result);
+  },
+);
+
+app.post(
+  "/api/web-ai/teach/start",
+  express.json({ limit: "16kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { url?: string };
+    const targetUrl = (body.url || "").trim();
+    if (!targetUrl) {
+      res.status(400).json({ error: "Target URL is required." });
+      return;
+    }
+    const cdp = await probeCdpStatus();
+    if (!cdp.connected) {
+      res.status(503).json({
+        error: "Chrome Debug (:9222) is offline. Click Launch Chrome (Debug) first.",
+      });
+      return;
+    }
+    const tabs = (cdp.tabs as Array<{ type: string; webSocketDebuggerUrl?: string }>)
+      .filter((t) => t.type === "page" && t.webSocketDebuggerUrl);
+    const tab = tabs[0];
+    if (!tab?.webSocketDebuggerUrl) {
+      res.status(404).json({ error: "No Chrome Debug page tab found." });
+      return;
+    }
+    activeTeachTabWsUrl = tab.webSocketDebuggerUrl;
+    await sendCdpWsCommand(activeTeachTabWsUrl, "Page.navigate", { url: targetUrl });
+    await new Promise((r) => setTimeout(r, 2000));
+    await sendCdpWsCommand(activeTeachTabWsUrl, "Runtime.evaluate", {
+      expression: buildTeachOnceOverlayScript(),
+      returnByValue: true,
+    });
+    res.json({ ok: true, message: "Teach Once picker active in Chrome Debug window." });
+  },
+);
+
+app.get("/api/web-ai/teach/poll", async (_req: Request, res: Response) => {
+  if (!activeTeachTabWsUrl) {
+    res.json({ ok: false, done: false });
+    return;
+  }
+  try {
+    const out = (await sendCdpWsCommand(activeTeachTabWsUrl, "Runtime.evaluate", {
+      expression: "window.__aetherTeachResult || { done: false }",
+      returnByValue: true,
+    })) as { result?: { value?: { done?: boolean; promptSelector?: string; submitSelector?: string; resultSelector?: string } } };
+    const val = out?.result?.value ?? { done: false };
+    res.json({ ok: true, ...val });
+  } catch {
+    res.json({ ok: false, done: false });
+  }
+});
+
+app.post("/api/web-ai/teach/stop", async (_req: Request, res: Response) => {
+  if (activeTeachTabWsUrl) {
+    try {
+      await sendCdpWsCommand(activeTeachTabWsUrl, "Runtime.evaluate", {
+        expression: "window.__aetherTeachCleanup && window.__aetherTeachCleanup()",
+        returnByValue: true,
+      });
+    } catch {
+      // ignore
+    }
+    activeTeachTabWsUrl = null;
+  }
+  res.json({ ok: true });
+});
+
+// --- Hugging Face Gradio Space Connector (Zero API Key) ---
+
+app.get("/api/gradio/spaces", (_req: Request, res: Response) => {
+  res.json({ ok: true, spaces: loadCustomRegistry().gradioSpaces });
+});
+
+app.post(
+  "/api/gradio/spaces",
+  express.json({ limit: "32kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Partial<GradioSpaceConfig>;
+    if (!body.name?.trim() || !body.spaceUrlOrSlug?.trim()) {
+      res.status(400).json({ error: "Space name and URL/slug are required." });
+      return;
+    }
+    const reg = loadCustomRegistry();
+    const id = body.id?.trim() || `gradio-${Date.now()}`;
+    const sp: GradioSpaceConfig = {
+      id,
+      name: body.name.trim(),
+      categoryId: body.categoryId || "assistant",
+      spaceUrlOrSlug: body.spaceUrlOrSlug.trim(),
+      resolvedHost: body.resolvedHost || resolveGradioHost(body.spaceUrlOrSlug),
+      apiPrefix: body.apiPrefix ?? "/gradio_api",
+      endpointName: body.endpointName || "/predict",
+      outputType: body.outputType || "text",
+    };
+    const idx = reg.gradioSpaces.findIndex((s) => s.id === id);
+    if (idx >= 0) reg.gradioSpaces[idx] = sp;
+    else reg.gradioSpaces.unshift(sp);
+    saveCustomRegistry(reg);
+    res.json({ ok: true, space: sp, spaces: reg.gradioSpaces });
+  },
+);
+
+app.delete("/api/gradio/spaces/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  const reg = loadCustomRegistry();
+  reg.gradioSpaces = reg.gradioSpaces.filter((s) => s.id !== id);
+  saveCustomRegistry(reg);
+  res.json({ ok: true, spaces: reg.gradioSpaces });
+});
+
+app.post(
+  "/api/gradio/inspect",
+  express.json({ limit: "16kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { spaceUrlOrSlug?: string };
+    const raw = (body.spaceUrlOrSlug ?? "").trim();
+    if (!raw) {
+      res.status(400).json({ error: "Enter a Hugging Face Space URL or owner/repo." });
+      return;
+    }
+    let spaceMeta: { host?: string; subdomain?: string } | undefined;
+    const hfMatch = raw.match(/huggingface\.co\/spaces\/([^/]+\/[^/?#]+)/i) || (/^[^/]+\/[^/]+$/.test(raw) ? [raw, raw] : null);
+    if (hfMatch?.[1]) {
+      try {
+        const metaUrl = `https://huggingface.co/api/spaces/${hfMatch[1]}`;
+        const mResp = await fetch(metaUrl, { headers: hfHeaders(metaUrl, req), signal: AbortSignal.timeout(8000) });
+        if (mResp.ok) {
+          spaceMeta = (await mResp.json()) as { host?: string; subdomain?: string };
+        }
+      } catch {
+        // fallback to slug conversion
+      }
+    }
+    const host = resolveGradioHost(raw, spaceMeta);
+    const token = getEffectiveHfToken(req);
+    const headers: Record<string, string> = {};
+    if (token && host.includes(".hf.space")) headers.Authorization = `Bearer ${token}`;
+
+    for (const prefix of ["/gradio_api", ""] as const) {
+      try {
+        const infoResp = await fetch(`${host}${prefix}/info`, { headers, signal: AbortSignal.timeout(10000) });
+        if (infoResp.ok) {
+          const infoJson = await infoResp.json();
+          const endpoints = parseGradioInfo(infoJson);
+          res.json({ ok: true, resolvedHost: host, apiPrefix: prefix, endpoints });
+          return;
+        }
+      } catch {
+        // try next prefix
+      }
+    }
+    res.status(502).json({
+      ok: false,
+      resolvedHost: host,
+      error: `Could not inspect Gradio info at ${host}/gradio_api/info or /info (Space may be sleeping or private).`,
+    });
+  },
+);
+
+app.post(
+  "/api/gradio/run",
+  express.json({ limit: "128kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { spaceId?: string; space?: GradioSpaceConfig; data?: unknown[] };
+    const reg = loadCustomRegistry();
+    const sp = body.space ?? reg.gradioSpaces.find((s) => s.id === body.spaceId);
+    if (!sp) {
+      res.status(400).json({ error: "Gradio Space configuration is required." });
+      return;
+    }
+    const result = await executeGradioSpace(sp, Array.isArray(body.data) ? body.data : []);
+    res.status(result.ok ? 200 : 502).json(result);
+  },
+);
+
+// --- Safe Config Pack Export / Import (.aetherpack.json) ---
+
+app.get("/api/config/export-pack", (_req: Request, res: Response) => {
+  const pack = exportConfigPack(loadCustomRegistry(), loadCustomProvidersStore());
+  res.setHeader("Content-Disposition", 'attachment; filename="aether-config.aetherpack.json"');
+  res.json(pack);
+});
+
+app.post(
+  "/api/config/import-pack",
+  express.json({ limit: "2mb" }),
+  (req: Request, res: Response) => {
+    const pack = req.body;
+    if (!pack || pack.format !== "aether-config-pack-v1") {
+      res.status(400).json({ error: "Invalid .aetherpack.json format." });
+      return;
+    }
+    const merged = importConfigPack(loadCustomRegistry(), loadCustomProvidersStore(), pack);
+    saveCustomRegistry(merged.registry);
+    saveCustomProvidersStore(merged.providers);
+    res.json({ ok: true, importedCount: merged.importedCount, allCategories: getAllCategories(merged.registry) });
   },
 );
 

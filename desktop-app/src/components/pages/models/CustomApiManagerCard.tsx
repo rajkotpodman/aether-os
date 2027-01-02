@@ -14,38 +14,65 @@ import { toast } from "sonner";
 import {
   AI_CATEGORIES,
   PROVIDER_PRESETS,
-  type AiCategoryId,
   type AuthHeaderStyle,
   type CustomProviderProfile,
   type ProviderProtocol,
 } from "@/lib/customProviders";
+import type { DynamicAiCategory } from "@/lib/customRegistry";
 
 const LOCAL_MIRROR_KEY = "aether_custom_providers_v1";
 
 interface CustomApiManagerCardProps {
-  defaultCategory?: AiCategoryId;
+  defaultCategory?: string;
   filterByCategory?: boolean;
   title?: string;
+  categories?: DynamicAiCategory[];
 }
 
 export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
   defaultCategory = "assistant",
   filterByCategory = false,
   title = "+ Add Custom API / Online Model (Any Provider · Any Category)",
+  categories: propCategories,
 }) => {
   const [profiles, setProfiles] = useState<CustomProviderProfile[]>([]);
-  const [activeByCategory, setActiveByCategory] = useState<Partial<Record<AiCategoryId, string>>>({});
+  const [activeByCategory, setActiveByCategory] = useState<Partial<Record<string, string>>>({});
+  const [allCategories, setAllCategories] = useState<DynamicAiCategory[]>(() =>
+    propCategories ??
+    AI_CATEGORIES.map((c) => ({
+      id: c.id,
+      name: c.label,
+      shortLabel: c.shortLabel,
+      description: c.description,
+      icon: "cpu",
+      inputType: "text",
+      outputType: "text",
+      builtin: true,
+    })),
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [presetId, setPresetId] = useState("openai");
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<AiCategoryId>(defaultCategory);
+  const [category, setCategory] = useState<string>(defaultCategory);
   const [protocol, setProtocol] = useState<ProviderProtocol>("openai_compatible");
   const [baseUrl, setBaseUrl] = useState("https://api.openai.com/v1");
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [modelId, setModelId] = useState("gpt-4.1-mini");
   const [customEndpointPath, setCustomEndpointPath] = useState("");
+  const [requestTemplate, setRequestTemplate] = useState('{\n  "model": "{{model}}",\n  "prompt": "{{prompt}}"\n}');
+  const [responseDotPath, setResponseDotPath] = useState("data.0.url");
+  const [asyncPollEnabled, setAsyncPollEnabled] = useState(false);
+  const [jobIdPath, setJobIdPath] = useState("id");
+  const [statusUrlTemplate, setStatusUrlTemplate] = useState("{{baseUrl}}/tasks/{{job_id}}");
+  const [statusPath, setStatusPath] = useState("status");
+  const [doneValues, setDoneValues] = useState("succeeded, completed, COMPLETED");
+  const [failValues, setFailValues] = useState("failed, error, FAILED");
+  const [pollIntervalMs, setPollIntervalMs] = useState(2500);
+  const [maxWaitMs, setMaxWaitMs] = useState(180000);
+  const [dryRunResult, setDryRunResult] = useState<Record<string, unknown> | null>(null);
+  const [dryRunning, setDryRunning] = useState(false);
   const [authHeaderStyle, setAuthHeaderStyle] = useState<AuthHeaderStyle>("bearer");
   const [authHeaderName, setAuthHeaderName] = useState("Authorization");
   const [authHeaderPrefix, setAuthHeaderPrefix] = useState("Bearer");
@@ -62,13 +89,28 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
     setCategory(defaultCategory);
   }, [defaultCategory]);
 
+  useEffect(() => {
+    if (propCategories) {
+      setAllCategories(propCategories);
+      return;
+    }
+    void fetch("/api/registry")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray((d as { allCategories?: DynamicAiCategory[] }).allCategories)) {
+          setAllCategories((d as { allCategories: DynamicAiCategory[] }).allCategories);
+        }
+      })
+      .catch(() => {});
+  }, [propCategories]);
+
   const loadProfiles = useCallback(async () => {
     try {
       const resp = await fetch("/api/providers/custom");
       if (resp.ok) {
         const d = (await resp.json()) as {
           profiles?: CustomProviderProfile[];
-          activeByCategory?: Partial<Record<AiCategoryId, string>>;
+          activeByCategory?: Partial<Record<string, string>>;
         };
         if (Array.isArray(d.profiles)) {
           setProfiles(d.profiles);
@@ -92,7 +134,7 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
       if (raw) {
         const parsed = JSON.parse(raw) as {
           profiles?: CustomProviderProfile[];
-          activeByCategory?: Partial<Record<AiCategoryId, string>>;
+          activeByCategory?: Partial<Record<string, string>>;
         };
         setProfiles(parsed.profiles ?? []);
         setActiveByCategory(parsed.activeByCategory ?? {});
@@ -238,6 +280,27 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
           apiKey: apiKey.trim() || undefined,
           modelId: modelId.trim(),
           customEndpointPath: customEndpointPath.trim() || undefined,
+          requestTemplate:
+            protocol === "custom_rest" || protocol === "custom_async_rest"
+              ? requestTemplate
+              : undefined,
+          responseDotPath:
+            protocol === "custom_rest" || protocol === "custom_async_rest"
+              ? responseDotPath.trim()
+              : undefined,
+          asyncPoll:
+            protocol === "custom_async_rest" || asyncPollEnabled
+              ? {
+                  enabled: true,
+                  jobIdPath: jobIdPath.trim() || "id",
+                  statusUrlTemplate: statusUrlTemplate.trim(),
+                  statusPath: statusPath.trim() || "status",
+                  doneValues: doneValues.split(",").map((s) => s.trim()).filter(Boolean),
+                  failValues: failValues.split(",").map((s) => s.trim()).filter(Boolean),
+                  pollIntervalMs,
+                  maxWaitMs,
+                }
+              : undefined,
           authHeaderStyle,
           authHeaderName: authHeaderName.trim() || undefined,
           authHeaderPrefix,
@@ -259,7 +322,7 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
     }
   };
 
-  const handleActivate = async (cat: AiCategoryId, profileId: string | null) => {
+  const handleActivate = async (cat: string, profileId: string | null) => {
     try {
       const resp = await fetch("/api/providers/custom/activate", {
         method: "POST",
@@ -267,12 +330,63 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
         body: JSON.stringify({ category: cat, profileId }),
       });
       if (resp.ok) {
-        const d = (await resp.json()) as { activeByCategory?: Partial<Record<AiCategoryId, string>> };
+        const d = (await resp.json()) as { activeByCategory?: Partial<Record<string, string>> };
         setActiveByCategory(d.activeByCategory ?? {});
         toast.success(profileId ? `Activated for ${cat}` : `Cleared active custom profile for ${cat}`);
       }
     } catch {
       toast.error("Could not activate profile");
+    }
+  };
+
+  const handleDryRun = async () => {
+    if (!baseUrl.trim()) {
+      toast.error("Enter a Base URL first");
+      return;
+    }
+    setDryRunning(true);
+    setDryRunResult(null);
+    try {
+      const resp = await fetch("/api/providers/custom/dry-run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileId: editingId ?? undefined,
+          name: name.trim() || "Dry Run",
+          presetId,
+          category,
+          protocol,
+          baseUrl: baseUrl.trim(),
+          apiKey: apiKey.trim() || undefined,
+          modelId: modelId.trim(),
+          customEndpointPath: customEndpointPath.trim() || undefined,
+          requestTemplate,
+          responseDotPath: responseDotPath.trim(),
+          asyncPoll:
+            protocol === "custom_async_rest" || asyncPollEnabled
+              ? {
+                  enabled: true,
+                  jobIdPath,
+                  statusUrlTemplate,
+                  statusPath,
+                  doneValues: doneValues.split(",").map((s) => s.trim()).filter(Boolean),
+                  failValues: failValues.split(",").map((s) => s.trim()).filter(Boolean),
+                  pollIntervalMs,
+                  maxWaitMs,
+                }
+              : undefined,
+          authHeaderStyle,
+          authHeaderName,
+          authHeaderPrefix,
+          extraHeaders: parseExtraHeaders(),
+        }),
+      });
+      const d = (await resp.json()) as Record<string, unknown>;
+      setDryRunResult(d);
+    } catch (err) {
+      setDryRunResult({ ok: false, error: err instanceof Error ? err.message : "Dry-run failed" });
+    } finally {
+      setDryRunning(false);
     }
   };
 
@@ -361,15 +475,15 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
         </label>
 
         <label className="space-y-1 text-[11px] text-muted">
-          <span>Category (8-Slot Pipeline)</span>
+          <span>Category (Dynamic Pipeline)</span>
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value as AiCategoryId)}
+            onChange={(e) => setCategory(e.target.value)}
             className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2 text-xs text-ink"
           >
-            {AI_CATEGORIES.map((c) => (
+            {allCategories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label}
+                {c.name}
               </option>
             ))}
           </select>
@@ -378,6 +492,7 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
         <label className="space-y-1 text-[11px] text-muted">
           <span>Protocol</span>
           <select
+            data-testid="custom-api-protocol"
             value={protocol}
             onChange={(e) => setProtocol(e.target.value as ProviderProtocol)}
             className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2 text-xs text-ink"
@@ -387,6 +502,7 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
             <option value="fal">fal.ai REST</option>
             <option value="replicate">Replicate REST</option>
             <option value="custom_rest">Generic Custom REST</option>
+            <option value="custom_async_rest">Custom Async JSON Polling REST</option>
           </select>
         </label>
 
@@ -530,6 +646,75 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
         )}
       </div>
 
+      {/* Custom JSON Request Template & Async Polling (when custom_rest / custom_async_rest) */}
+      {(protocol === "custom_rest" || protocol === "custom_async_rest") && (
+        <div className="space-y-2.5 rounded-xl border border-hairline bg-surface-muted/40 p-3 text-[11px]">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            <label className="space-y-1 text-muted">
+              <span>Request JSON Body Template (<code>{"{{prompt}}"}</code>, <code>{"{{model}}"}</code>, <code>{"{{input_url}}"}</code>)</span>
+              <textarea
+                rows={3}
+                value={requestTemplate}
+                onChange={(e) => setRequestTemplate(e.target.value)}
+                className="w-full rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-[11px] text-ink"
+              />
+            </label>
+            <div className="space-y-2">
+              <label className="block space-y-1 text-muted">
+                <span>Response Output Dot-Path (e.g. <code>data.0.url</code>, <code>output.video_url</code>)</span>
+                <input
+                  type="text"
+                  value={responseDotPath}
+                  onChange={(e) => setResponseDotPath(e.target.value)}
+                  className="w-full rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+                />
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-ink">
+                <input
+                  type="checkbox"
+                  checked={protocol === "custom_async_rest" || asyncPollEnabled}
+                  onChange={(e) => setAsyncPollEnabled(e.target.checked)}
+                  className="accent-accent"
+                />
+                <span>Enable Async Job Polling</span>
+              </label>
+            </div>
+          </div>
+          {(protocol === "custom_async_rest" || asyncPollEnabled) && (
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
+              <input
+                type="text"
+                value={jobIdPath}
+                onChange={(e) => setJobIdPath(e.target.value)}
+                placeholder="jobIdPath (id)"
+                className="rounded-lg border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
+              />
+              <input
+                type="text"
+                value={statusUrlTemplate}
+                onChange={(e) => setStatusUrlTemplate(e.target.value)}
+                placeholder="{{baseUrl}}/tasks/{{job_id}}"
+                className="rounded-lg border border-hairline bg-canvas px-2 py-1 text-xs text-ink md:col-span-2"
+              />
+              <input
+                type="text"
+                value={statusPath}
+                onChange={(e) => setStatusPath(e.target.value)}
+                placeholder="statusPath (status)"
+                className="rounded-lg border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
+              />
+              <input
+                type="text"
+                value={doneValues}
+                onChange={(e) => setDoneValues(e.target.value)}
+                placeholder="doneValues (succeeded,completed)"
+                className="rounded-lg border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Action Buttons */}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -541,6 +726,15 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
         >
           <Zap className="h-3.5 w-3.5 text-accent" />
           {testing ? "Testing..." : "Test Connection"}
+        </button>
+        <button
+          type="button"
+          data-testid="custom-api-dryrun-btn"
+          disabled={dryRunning}
+          onClick={() => void handleDryRun()}
+          className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:border-accent/50 disabled:opacity-50"
+        >
+          {dryRunning ? "Running..." : "Dry-Run & Response Inspector"}
         </button>
         <button
           type="button"
@@ -562,6 +756,15 @@ export const CustomApiManagerCard: React.FC<CustomApiManagerCardProps> = ({
           </button>
         )}
       </div>
+
+      {dryRunResult && (
+        <pre
+          data-testid="custom-api-dryrun-output"
+          className="max-h-48 overflow-auto rounded-xl border border-hairline bg-black/50 p-3 font-mono text-[11px] text-slate-200"
+        >
+          {JSON.stringify(dryRunResult, null, 2)}
+        </pre>
+      )}
 
       {/* Saved Profiles List */}
       {visibleProfiles.length > 0 && (

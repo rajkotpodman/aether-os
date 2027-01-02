@@ -27,6 +27,7 @@ import {
   type HardwareProfile,
   type SimulatorPresetId,
 } from "@/lib/hardwareFit";
+import type { CustomHardwareSpec } from "@/lib/customRegistry";
 import {
   SAFE_DEFAULT_CHAT_TEMPLATE,
   scanGgufBuffer,
@@ -104,11 +105,40 @@ export const HuggingFaceStore: React.FC = () => {
     vramGb: 0,
     tierLabel: "Tier 2 (16 GB Mainstream)",
   });
-  const [simPreset, setSimPreset] = useState<SimulatorPresetId>("my_pc");
-  const activeHw = useMemo<HardwareProfile>(
-    () => (simPreset === "my_pc" ? liveHw : HARDWARE_SIMULATOR_PRESETS[simPreset]),
-    [liveHw, simPreset],
-  );
+  const [simPreset, setSimPreset] = useState<string>("my_pc");
+  const [customSpecs, setCustomSpecs] = useState<CustomHardwareSpec[]>([]);
+  const [addingSpec, setAddingSpec] = useState(false);
+  const [specName, setSpecName] = useState("");
+  const [specRam, setSpecRam] = useState(32);
+  const [specVram, setSpecVram] = useState(12);
+  const [specGpu, setSpecGpu] = useState("Custom GPU");
+
+  useEffect(() => {
+    void fetch("/api/registry")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const list = (d as { registry?: { customHardwareSpecs?: CustomHardwareSpec[] } } | null)?.registry?.customHardwareSpecs;
+        if (Array.isArray(list)) setCustomSpecs(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  const activeHw = useMemo<HardwareProfile>(() => {
+    if (simPreset === "my_pc") return liveHw;
+    const customMatch = customSpecs.find((s) => s.id === simPreset);
+    if (customMatch) {
+      return {
+        totalRamGb: customMatch.totalRamGb,
+        availableRamGb: Math.max(4, Math.round(customMatch.totalRamGb * 0.75)),
+        cpuModel: "Custom Spec",
+        cpuCores: 16,
+        gpuName: customMatch.gpuName,
+        vramGb: customMatch.vramGb,
+        tierLabel: `Custom (${customMatch.name})`,
+      };
+    }
+    return HARDWARE_SIMULATOR_PRESETS[simPreset as Exclude<SimulatorPresetId, "my_pc">] ?? liveHw;
+  }, [customSpecs, liveHw, simPreset]);
 
   const [query, setQuery] = useState("Qwen2.5");
   const [activeCategoryIdx, setActiveCategoryIdx] = useState(0);
@@ -400,7 +430,7 @@ export const HuggingFaceStore: React.FC = () => {
             <span>Hardware Simulator:</span>
             <select
               value={simPreset}
-              onChange={(e) => setSimPreset(e.target.value as SimulatorPresetId)}
+              onChange={(e) => setSimPreset(e.target.value)}
               className="rounded-xl border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
             >
               <option value="my_pc">My PC (Live)</option>
@@ -408,8 +438,20 @@ export const HuggingFaceStore: React.FC = () => {
               <option value="16gb_8gb">16 GB + 8 GB GPU</option>
               <option value="32gb_16gb">32 GB + 16 GB GPU</option>
               <option value="128gb_48gb">128 GB + 48 GB GPU</option>
+              {customSpecs.map((cs) => (
+                <option key={cs.id} value={cs.id}>
+                  {cs.name} ({cs.totalRamGb}GB / {cs.vramGb}GB)
+                </option>
+              ))}
             </select>
           </label>
+          <button
+            type="button"
+            onClick={() => setAddingSpec((v) => !v)}
+            className="cursor-pointer rounded-xl border border-hairline bg-surface px-2.5 py-1.5 text-[11px] font-medium text-accent hover:border-accent/50"
+          >
+            + Add Custom Hardware Spec
+          </button>
 
           <input
             ref={importInputRef}
@@ -464,6 +506,68 @@ export const HuggingFaceStore: React.FC = () => {
               Override with Safe Template
             </button>
           )}
+        </div>
+      )}
+
+      {/* Hardware Simulator Custom Spec Creator */}
+      {addingSpec && (
+        <div className="spatial-glass grid grid-cols-1 gap-2 rounded-2xl p-3 md:grid-cols-5">
+          <input
+            type="text"
+            value={specName}
+            onChange={(e) => setSpecName(e.target.value)}
+            placeholder="Rig Name (e.g. RTX 5090)"
+            className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+          />
+          <input
+            type="number"
+            value={specRam}
+            onChange={(e) => setSpecRam(Number(e.target.value))}
+            placeholder="RAM GB"
+            className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+          />
+          <input
+            type="number"
+            value={specVram}
+            onChange={(e) => setSpecVram(Number(e.target.value))}
+            placeholder="VRAM GB"
+            className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+          />
+          <input
+            type="text"
+            value={specGpu}
+            onChange={(e) => setSpecGpu(e.target.value)}
+            placeholder="GPU Name"
+            className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!specName.trim()) return;
+              const item: CustomHardwareSpec = {
+                id: `hw-${Date.now()}`,
+                name: specName.trim(),
+                totalRamGb: specRam,
+                vramGb: specVram,
+                gpuName: specGpu.trim() || "Custom GPU",
+              };
+              const r = await fetch("/api/registry/items", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bucket: "customHardwareSpecs", action: "add", item }),
+              });
+              if (r.ok) {
+                setCustomSpecs((prev) => [...prev, item]);
+                setSimPreset(item.id);
+                setSpecName("");
+                setAddingSpec(false);
+                toast.success(`Added hardware spec "${item.name}"`);
+              }
+            }}
+            className="cursor-pointer rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-primary"
+          >
+            Save Spec
+          </button>
         </div>
       )}
 

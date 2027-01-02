@@ -2,11 +2,13 @@ import React, { useEffect, useState } from "react";
 import {
   Copy,
   Cpu,
+  Download,
   KeyRound,
   Moon,
   Server,
   Sliders,
   Sun,
+  Upload,
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -460,6 +462,60 @@ export const SettingsVaultPage: React.FC = () => {
           </div>
 
           <CustomApiManagerCard />
+
+          {/* Safe Config Pack Export / Import (.aetherpack.json) */}
+          <div className="spatial-glass rounded-2xl p-5" data-testid="config-pack-card">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+              <Download className="h-4 w-4 text-accent" />
+              Export / Import Safe Config Pack (<code>.aetherpack.json</code>)
+            </div>
+            <p className="mb-3 text-xs text-muted">
+              Back up or share all custom categories, API profiles, fallback chains, Web-AI connectors, Gradio spaces, custom languages, personas, and software entries. <strong>All API keys &amp; secret headers are strictly stripped on export.</strong>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="export-pack-btn"
+                onClick={() => {
+                  window.open("/api/config/export-pack", "_blank");
+                  toast.success("Exported .aetherpack.json (all secrets stripped)");
+                }}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-on-primary"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export .aetherpack.json
+              </button>
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:border-accent/50">
+                <Upload className="h-3.5 w-3.5" />
+                Import .aetherpack.json
+                <input
+                  type="file"
+                  accept=".json,.aetherpack.json"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const pack = JSON.parse(await file.text());
+                      const r = await fetch("/api/config/import-pack", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(pack),
+                      });
+                      const d = (await r.json()) as { ok?: boolean; importedCount?: number; error?: string };
+                      if (r.ok && d.ok) {
+                        toast.success(`Imported ${d.importedCount ?? 0} custom items safely`);
+                      } else {
+                        toast.error(d.error || "Invalid config pack");
+                      }
+                    } catch {
+                      toast.error("Could not parse .aetherpack.json");
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
 
           <div className="spatial-glass rounded-2xl p-5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

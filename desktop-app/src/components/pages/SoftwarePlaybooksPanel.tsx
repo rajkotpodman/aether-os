@@ -24,6 +24,12 @@ export const SoftwarePlaybooksPanel: React.FC = () => {
   const [installName, setInstallName] = useState("");
   const [playbooks, setPlaybooks] = useState<TaskPlaybook[]>([]);
   const [busy, setBusy] = useState(false);
+  const [addingSw, setAddingSw] = useState(false);
+  const [swName, setSwName] = useState("");
+  const [swCat, setSwCat] = useState("automation");
+  const [swWinget, setSwWinget] = useState("");
+  const [swUrl, setSwUrl] = useState("");
+  const [swRating, setSwRating] = useState<"A+" | "A" | "B">("A+");
 
   const refreshPlaybooks = useCallback(async () => {
     try {
@@ -108,9 +114,88 @@ export const SoftwarePlaybooksPanel: React.FC = () => {
       {/* Software Advisor & Direct Installer */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-3 rounded-xl border border-hairline bg-surface-muted/40 p-4">
-          <div className="text-xs font-semibold text-ink">
-            1. Ask Software Advisor for Any Task
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-ink">
+              1. Ask Software Advisor for Any Task
+            </div>
+            <button
+              type="button"
+              data-testid="add-custom-software-btn"
+              onClick={() => setAddingSw((v) => !v)}
+              className="cursor-pointer text-[11px] font-medium text-accent hover:underline"
+            >
+              + Add Custom Software
+            </button>
           </div>
+          {addingSw && (
+            <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-hairline bg-canvas p-2.5 md:grid-cols-2">
+              <input
+                type="text"
+                value={swName}
+                onChange={(e) => setSwName(e.target.value)}
+                placeholder="Software Name"
+                className="rounded border border-hairline bg-surface px-2 py-1 text-xs text-ink"
+              />
+              <input
+                type="text"
+                value={swCat}
+                onChange={(e) => setSwCat(e.target.value)}
+                placeholder="Category"
+                className="rounded border border-hairline bg-surface px-2 py-1 text-xs text-ink"
+              />
+              <input
+                type="text"
+                value={swWinget}
+                onChange={(e) => setSwWinget(e.target.value)}
+                placeholder="WinGet ID (optional)"
+                className="rounded border border-hairline bg-surface px-2 py-1 text-xs text-ink"
+              />
+              <input
+                type="text"
+                value={swUrl}
+                onChange={(e) => setSwUrl(e.target.value)}
+                placeholder="Official HTTPS URL"
+                className="rounded border border-hairline bg-surface px-2 py-1 text-xs text-ink"
+              />
+              <select
+                value={swRating}
+                onChange={(e) => setSwRating(e.target.value as "A+" | "A" | "B")}
+                className="rounded border border-hairline bg-surface px-2 py-1 text-xs text-ink"
+              >
+                <option value="A+">A+ Native CLI/API</option>
+                <option value="A">A CDP/UIA Automatable</option>
+                <option value="B">B Vision-Assisted GUI</option>
+              </select>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!swName.trim() || !swUrl.trim()) return;
+                  const item = {
+                    id: `sw-${Date.now()}`,
+                    name: swName.trim(),
+                    category: swCat.trim(),
+                    wingetId: swWinget.trim() || undefined,
+                    officialUrl: swUrl.trim(),
+                    controlRating: swRating,
+                  };
+                  const r = await fetch("/api/registry/items", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ bucket: "customSoftware", action: "add", item }),
+                  });
+                  if (r.ok) {
+                    setSwName("");
+                    setSwUrl("");
+                    setAddingSw(false);
+                    toast.success(`Added "${item.name}" to Software Advisor catalog`);
+                  }
+                }}
+                className="cursor-pointer rounded bg-accent px-2.5 py-1 text-xs font-semibold text-on-primary"
+              >
+                Save Software
+              </button>
+            </div>
+          )}
           <div className="flex gap-2">
             <input
               value={goal}

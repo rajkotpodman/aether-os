@@ -69,7 +69,8 @@ export type ProviderProtocol =
   | "anthropic"
   | "fal"
   | "replicate"
-  | "custom_rest";
+  | "custom_rest"
+  | "custom_async_rest";
 
 export type AuthHeaderStyle = "bearer" | "x-api-key" | "key" | "none" | "custom";
 
@@ -243,8 +244,8 @@ export interface CustomProviderProfile {
   id: string;
   name: string;
   presetId: string;
-  category: AiCategoryId;
-  categories: AiCategoryId[];
+  category: string;
+  categories: string[];
   protocol: ProviderProtocol;
   baseUrl: string;
   apiKey?: string;
@@ -252,6 +253,18 @@ export interface CustomProviderProfile {
   apiKeyPreview?: string;
   modelId: string;
   customEndpointPath?: string;
+  requestTemplate?: string;
+  responseDotPath?: string;
+  asyncPoll?: {
+    enabled: boolean;
+    jobIdPath: string;
+    statusUrlTemplate: string;
+    statusPath: string;
+    doneValues: string[];
+    failValues: string[];
+    pollIntervalMs: number;
+    maxWaitMs: number;
+  };
   authHeaderStyle: AuthHeaderStyle;
   authHeaderName?: string;
   authHeaderPrefix?: string;
@@ -261,7 +274,7 @@ export interface CustomProviderProfile {
 
 export interface CustomProvidersStore {
   profiles: CustomProviderProfile[];
-  activeByCategory: Partial<Record<AiCategoryId, string>>;
+  activeByCategory: Partial<Record<string, string>>;
 }
 
 export function normalizeBaseUrl(baseUrl: string): string {
@@ -390,8 +403,8 @@ export function upsertProfileInStore(
     (incoming.id ?? "").trim() ||
     `cp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const existing = store.profiles.find((p) => p.id === id);
-  const category: AiCategoryId = incoming.category ?? existing?.category ?? "assistant";
-  const categories: AiCategoryId[] =
+  const category: string = incoming.category ?? existing?.category ?? "assistant";
+  const categories: string[] =
     Array.isArray(incoming.categories) && incoming.categories.length > 0
       ? incoming.categories
       : existing?.categories?.length
@@ -413,6 +426,9 @@ export function upsertProfileInStore(
     apiKey,
     modelId: (incoming.modelId ?? existing?.modelId ?? "").trim(),
     customEndpointPath: (incoming.customEndpointPath ?? existing?.customEndpointPath ?? "").trim(),
+    requestTemplate: incoming.requestTemplate ?? existing?.requestTemplate,
+    responseDotPath: incoming.responseDotPath ?? existing?.responseDotPath,
+    asyncPoll: incoming.asyncPoll ?? existing?.asyncPoll,
     authHeaderStyle: incoming.authHeaderStyle ?? existing?.authHeaderStyle ?? "bearer",
     authHeaderName: (incoming.authHeaderName ?? existing?.authHeaderName ?? "").trim(),
     authHeaderPrefix: incoming.authHeaderPrefix ?? existing?.authHeaderPrefix ?? "Bearer",
@@ -432,7 +448,7 @@ export function upsertProfileInStore(
 
 export function activateProfileInStore(
   store: CustomProvidersStore,
-  category: AiCategoryId,
+  category: string,
   profileId: string | null,
 ): CustomProvidersStore {
   const nextActive = { ...store.activeByCategory };
@@ -450,7 +466,7 @@ export function deleteProfileFromStore(
 ): CustomProvidersStore {
   const nextProfiles = store.profiles.filter((p) => p.id !== id);
   const nextActive = { ...store.activeByCategory };
-  for (const cat of Object.keys(nextActive) as AiCategoryId[]) {
+  for (const cat of Object.keys(nextActive)) {
     if (nextActive[cat] === id) {
       delete nextActive[cat];
     }

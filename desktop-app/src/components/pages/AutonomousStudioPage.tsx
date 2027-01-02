@@ -24,6 +24,7 @@ import {
   saveAgentPersona,
   type AgentPersona,
 } from "@/lib/agentSafety";
+import type { CustomPersonaDef } from "@/lib/customRegistry";
 import { Page, PageHeader } from "@/components/ui/Page";
 import { N8nMasterStudio } from "./N8nMasterStudio";
 import { BrowserMicrosoftHub } from "./BrowserMicrosoftHub";
@@ -105,6 +106,21 @@ export const AutonomousStudioPage: React.FC = () => {
   const [selectedProcLogs, setSelectedProcLogs] = useState<string[] | null>(null);
   const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
   const [undoEntries, setUndoEntries] = useState<UndoEntry[]>([]);
+  const [customPersonas, setCustomPersonas] = useState<CustomPersonaDef[]>([]);
+  const [addingPersona, setAddingPersona] = useState(false);
+  const [pName, setPName] = useState("");
+  const [pDesc, setPDesc] = useState("");
+  const [pTier, setPTier] = useState<0 | 1 | 2>(1);
+
+  useEffect(() => {
+    void fetch("/api/registry")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const list = (d as { registry?: { customPersonas?: CustomPersonaDef[] } } | null)?.registry?.customPersonas;
+        if (Array.isArray(list)) setCustomPersonas(list);
+      })
+      .catch(() => {});
+  }, []);
   const [showAddMcp, setShowAddMcp] = useState(false);
   const [newMcpName, setNewMcpName] = useState("");
   const [newMcpTransport, setNewMcpTransport] = useState<"stdio" | "http">("stdio");
@@ -289,6 +305,82 @@ export const AutonomousStudioPage: React.FC = () => {
               </button>
             );
           })}
+          {customPersonas.map((cp) => (
+            <div key={cp.id} className="spatial-glass rounded-2xl p-4 text-start">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-xs font-semibold text-ink">{cp.name}</span>
+                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] text-muted">
+                  Tier ≤ {cp.maxAutoTier}
+                </span>
+              </div>
+              <p className="text-xs text-muted">{cp.description}</p>
+            </div>
+          ))}
+        </div>
+
+        <div>
+          <button
+            type="button"
+            data-testid="create-custom-persona-btn"
+            onClick={() => setAddingPersona((v) => !v)}
+            className="cursor-pointer rounded-xl border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-accent hover:border-accent/50"
+          >
+            + Create Custom Safety Persona
+          </button>
+          {addingPersona && (
+            <div className="spatial-glass mt-2 grid grid-cols-1 gap-2 rounded-2xl p-3 md:grid-cols-4">
+              <input
+                type="text"
+                value={pName}
+                onChange={(e) => setPName(e.target.value)}
+                placeholder="Persona Name (e.g. Research Reviewer)"
+                className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+              />
+              <input
+                type="text"
+                value={pDesc}
+                onChange={(e) => setPDesc(e.target.value)}
+                placeholder="Description & allowed scope"
+                className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+              />
+              <select
+                value={pTier}
+                onChange={(e) => setPTier(Number(e.target.value) as 0 | 1 | 2)}
+                className="rounded-xl border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+              >
+                <option value={0}>Max Auto Tier 0 (Read-Only)</option>
+                <option value={1}>Max Auto Tier 1 (Local Reversible)</option>
+                <option value={2}>Max Auto Tier 2 (With Confirm)</option>
+              </select>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!pName.trim()) return;
+                  const item: CustomPersonaDef = {
+                    id: `persona-${Date.now()}`,
+                    name: pName.trim(),
+                    description: pDesc.trim() || "Custom safety persona",
+                    maxAutoTier: pTier,
+                  };
+                  const r = await fetch("/api/registry/items", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ bucket: "customPersonas", action: "add", item }),
+                  });
+                  if (r.ok) {
+                    setCustomPersonas((prev) => [...prev, item]);
+                    setPName("");
+                    setPDesc("");
+                    setAddingPersona(false);
+                    toast.success(`Created persona "${item.name}"`);
+                  }
+                }}
+                className="cursor-pointer rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-primary"
+              >
+                Save Persona
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Watcher & Kill Switch */}
