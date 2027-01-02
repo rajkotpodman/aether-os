@@ -18,10 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "npm"
 
       - name: Install dependencies
@@ -30,7 +30,23 @@ jobs:
 
       - name: Run Node unit tests (15 suites)
         shell: pwsh
-        run: node --test desktop-app/src/lib/*.test.ts
+        run: |
+          node --test `
+            desktop-app/src/lib/liveTalkEngine.test.ts `
+            desktop-app/src/lib/hardwareFit.test.ts `
+            desktop-app/src/lib/ggufRadar.test.ts `
+            desktop-app/src/lib/agentSafety.test.ts `
+            desktop-app/src/lib/n8nArchitect.test.ts `
+            desktop-app/src/lib/browserAutomation.test.ts `
+            desktop-app/src/lib/softwareAdvisor.test.ts `
+            desktop-app/src/lib/taskPlaybooks.test.ts `
+            desktop-app/src/lib/openaiGateway.test.ts `
+            desktop-app/src/lib/hfUtils.test.ts `
+            desktop-app/src/lib/customProviders.test.ts `
+            desktop-app/src/lib/customRegistry.test.ts `
+            desktop-app/src/lib/webAiGradio.test.ts `
+            desktop-app/src/lib/scaleSafety.test.ts `
+            desktop-app/src/lib/ollamaAutoConfig.test.ts
 
       - name: Build frontend (TypeScript + Vite)
         shell: pwsh
