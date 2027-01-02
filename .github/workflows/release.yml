@@ -82,10 +82,17 @@ jobs:
         run: cargo test
 
       - name: Setup Vulkan SDK (for Tauri transcribe.cpp backend)
-        uses: humbletim/setup-vulkan-sdk@v1.2.0
-        with:
-          vulkan-query-version: "1.3.296.0"
-          vulkan-use-cache: true
+        shell: pwsh
+        run: |
+          choco install vulkan-sdk -y --no-progress
+          $vk = [System.Environment]::GetEnvironmentVariable("VULKAN_SDK", "Machine")
+          if (-not $vk) {
+            $vk = Get-ChildItem "C:\VulkanSDK" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if ($vk) {
+            "VULKAN_SDK=$vk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "$vk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
 
       - name: Build Tauri Windows installers (NSIS & MSI)
         shell: pwsh
