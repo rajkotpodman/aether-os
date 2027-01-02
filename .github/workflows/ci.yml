@@ -81,4 +81,6 @@ jobs:
       - name: Check Tauri desktop Rust crate
         shell: pwsh
         working-directory: desktop-app/src-tauri
+        env:
+          ORT_SKIP_DOWNLOAD: "1"
         run: cargo check
