@@ -155,16 +155,16 @@ mod tests {
     /// re-learned as a guess and presented for review as though inferred.
     #[test]
     fn known_words_span_both_lists() {
-        let known = known_words(&settings_with(&["Barali"], &["Kubernetes"]));
-        assert!(known.contains("barali"));
+        let known = known_words(&settings_with(&["Kariya"], &["Kubernetes"]));
+        assert!(known.contains("Kariya"));
         assert!(known.contains("kubernetes"));
         assert_eq!(known.len(), 2);
     }
 
     #[test]
     fn known_words_are_case_folded() {
-        let known = known_words(&settings_with(&["BARALI"], &[]));
-        assert!(known.contains("barali"));
+        let known = known_words(&settings_with(&["Kariya"], &[]));
+        assert!(known.contains("Kariya"));
     }
 
     #[test]

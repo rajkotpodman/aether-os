@@ -3462,7 +3462,7 @@ id: "gemma-3-4b".to_string(),
             // Example — uncomment and set the real release URL once the asset
             // is uploaded (Gemma 3 1B is 806 MB, well under the 2 GB limit):
             // "gemma-3-1b" => Some(
-            //     "https://github.com/AbhishekBarali/SpeakoFlow/releases/download/models-v1/gemma-3-1b-it-Q4_K_M.gguf".to_string(),
+            //     "https://github.com/rajkotpodman/aether-os/releases/download/models-v1/gemma-3-1b-it-Q4_K_M.gguf".to_string(),
             // ),
             _ => None,
         }

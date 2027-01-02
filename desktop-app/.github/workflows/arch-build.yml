@@ -102,7 +102,7 @@ jobs:
           pkgrel=1
           pkgdesc="SpeakoFlow test build: voice dictation and AI assistant"
           arch=(x86_64)
-          url="https://github.com/AbhishekBarali/SpeakoFlow"
+          url="https://github.com/rajkotpodman/aether-os"
           license=(MIT)
           provides=(speakoflow)
           conflicts=(speakoflow speakoflow-bin)

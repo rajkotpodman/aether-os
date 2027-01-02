@@ -1,6 +1,6 @@
 //! Deciding what a user's edit taught us.
 //!
-//! When someone dictates "email brali about it" and then fixes `brali` to `Barali`,
+//! When someone dictates "email brali about it" and then fixes `brali` to `Kariya`,
 //! they have just supplied the single highest-quality piece of vocabulary the app can
 //! get: a word the recogniser got wrong, and the exact spelling it should have used.
 //! It cost them nothing extra, and they did it anyway because they wanted the text
@@ -20,7 +20,7 @@
 //! So the bar is deliberately high, and most edits are rejected:
 //!
 //! * A rewrite is not a correction. If someone replaces "cat" with "elephant" they
-//!   changed their mind; if they replace "brali" with "Barali" they fixed a
+//!   changed their mind; if they replace "brali" with "Kariya" they fixed a
 //!   mishearing. [`MIN_SIMILARITY`] is what separates those, and it is the single
 //!   most important number here.
 //! * Only substitutions of **one word for one word**. An insertion, a deletion, or a
@@ -42,7 +42,7 @@ use std::collections::HashSet;
 /// if this feature ever learns something stupid.
 ///
 /// 0.55 rather than something stricter, because real mishearings are often further
-/// from the truth than they look: "Barali" -> "brali" is 0.67, but "Abhishek" ->
+/// from the truth than they look: "Kariya" -> "brali" is 0.67, but "Jignesh" ->
 /// "a bee shake" is far worse, and speech-to-text splits and merges words freely.
 /// Since every other guard here is already conservative, this one is allowed to be
 /// the loosest of them.
@@ -176,7 +176,7 @@ pub fn evaluate(from: &str, to: &str) -> Option<Correction> {
 
 /// Normalised Levenshtein similarity in `[0, 1]`, case-insensitive.
 ///
-/// Case-insensitive because casing is handled separately: `Barali` and `barali` are
+/// Case-insensitive because casing is handled separately: `Kariya` and `Kariya` are
 /// the same word for the purpose of asking "did they fix a mishearing or change the
 /// word", and treating a capital as a difference would make short corrections look
 /// like rewrites.
@@ -332,7 +332,7 @@ enum Op {
 ///
 /// A standard Levenshtein table over *words* rather than characters. Word-level is
 /// the whole point: a correction is a word swapped for another word, and a
-/// character-level diff would report `brali` -> `Barali` as "insert B, insert a" and
+/// character-level diff would report `brali` -> `Kariya` as "insert B, insert a" and
 /// lose the pairing that makes it learnable.
 ///
 /// Tokens are compared by [`compare_key`], so attached punctuation does not count as
@@ -411,14 +411,14 @@ mod tests {
     fn a_corrected_name_is_learned() {
         let corrections = detect(
             "email brali about the invoice",
-            "email Barali about the invoice",
+            "email Kariya about the invoice",
             &none(),
         );
         assert_eq!(
             corrections,
             vec![Correction {
                 from: "brali".into(),
-                to: "Barali".into()
+                to: "Kariya".into()
             }]
         );
     }
@@ -556,8 +556,8 @@ mod tests {
 
     #[test]
     fn punctuation_is_stripped_from_what_is_learned() {
-        let correction = evaluate("brali,", "Barali.").expect("still a correction");
-        assert_eq!(correction.to, "Barali");
+        let correction = evaluate("brali,", "Kariya.").expect("still a correction");
+        assert_eq!(correction.to, "Kariya");
         assert_eq!(correction.from, "brali");
     }
 
@@ -568,8 +568,8 @@ mod tests {
     fn a_word_already_in_the_dictionary_is_not_learned_again() {
         assert!(detect(
             "email brali about it",
-            "email Barali about it",
-            &known(&["barali"])
+            "email Kariya about it",
+            &known(&["Kariya"])
         )
         .is_empty());
     }
@@ -578,8 +578,8 @@ mod tests {
     fn the_known_check_ignores_casing() {
         assert!(detect(
             "email brali about it",
-            "email Barali about it",
-            &known(&["BARALI"])
+            "email Kariya about it",
+            &known(&["Kariya"])
         )
         .is_empty());
     }
@@ -604,7 +604,7 @@ mod tests {
     fn the_same_correction_twice_is_learned_once() {
         let corrections = detect(
             "brali and brali again here",
-            "Barali and Barali again here",
+            "Kariya and Kariya again here",
             &none(),
         );
         assert_eq!(corrections.len(), 1);
@@ -618,12 +618,12 @@ mod tests {
     fn surrounding_text_does_not_defeat_detection() {
         let pasted = "please email brali about the invoice";
         let edited =
-            "Hi team, I wrote this myself. please email Barali about the invoice. Thanks, me.";
+            "Hi team, I wrote this myself. please email Kariya about the invoice. Thanks, me.";
         assert_eq!(
             detect(pasted, edited, &none()),
             vec![Correction {
                 from: "brali".into(),
-                to: "Barali".into()
+                to: "Kariya".into()
             }]
         );
     }
@@ -651,12 +651,12 @@ mod tests {
 
     #[test]
     fn similarity_is_case_insensitive() {
-        assert_eq!(similarity("Barali", "barali"), 1.0);
+        assert_eq!(similarity("Kariya", "Kariya"), 1.0);
     }
 
     #[test]
     fn a_mishearing_scores_above_the_floor() {
-        assert!(similarity("brali", "Barali") >= MIN_SIMILARITY);
+        assert!(similarity("brali", "Kariya") >= MIN_SIMILARITY);
         assert!(similarity("kubernetes", "kubernets") >= MIN_SIMILARITY);
         assert!(similarity("prometheus", "promethius") >= MIN_SIMILARITY);
     }
@@ -690,10 +690,10 @@ mod tests {
 
     #[test]
     fn alignment_reports_a_substitution_as_a_replace() {
-        let ops = align(&["a", "brali", "c"], &["a", "Barali", "c"]);
+        let ops = align(&["a", "brali", "c"], &["a", "Kariya", "c"]);
         assert!(ops
             .iter()
-            .any(|op| matches!(op, Op::Replace(from, to) if from == "brali" && to == "Barali")));
+            .any(|op| matches!(op, Op::Replace(from, to) if from == "brali" && to == "Kariya")));
     }
 
     #[test]

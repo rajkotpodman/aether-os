@@ -2140,15 +2140,15 @@ We reviewed the quarterly pricing model together.";
     #[test]
     fn consecutive_lines_from_one_speaker_merge() {
         let lines = transcript_lines(&labelled(&[
-            ("Abhishek", "So about the pricing"),
-            ("Abhishek", "it is not the same league"),
+            ("Jignesh", "So about the pricing"),
+            ("Jignesh", "it is not the same league"),
             ("Priya", "Agreed"),
         ]));
 
         assert_eq!(
             lines,
             vec![
-                "Abhishek: So about the pricing it is not the same league".to_string(),
+                "Jignesh: So about the pricing it is not the same league".to_string(),
                 "Priya: Agreed".to_string(),
             ],
             "same-speaker chunks must join into one turn so the model does not read them as a back-and-forth"
@@ -2266,13 +2266,13 @@ We reviewed the quarterly pricing model together.";
     /// pieces must still say who was speaking.
     #[test]
     fn an_oversized_line_is_split_with_the_speaker_repeated() {
-        let long = format!("Abhishek: {}", "word ".repeat(200));
+        let long = format!("Jignesh: {}", "word ".repeat(200));
         let windows = split_into_windows(&[long], 100);
 
         assert!(windows.len() > 1, "an oversized line must be split");
         for window in &windows {
             assert!(
-                window.text.starts_with("Abhishek: "),
+                window.text.starts_with("Jignesh: "),
                 "each piece must keep its speaker, got {:?}",
                 window.text
             );
@@ -2422,12 +2422,12 @@ We reviewed the quarterly pricing model together.";
     fn the_notes_prompt_carries_the_transcript() {
         let prompt = build_notes_prompt(
             NotesSource::FullTranscript,
-            "Abhishek: we ship on Friday",
+            "Jignesh: we ship on Friday",
             NotesTemplate::General,
             "",
             NotesLanguage::Auto,
         );
-        assert!(prompt.contains("Abhishek: we ship on Friday"));
+        assert!(prompt.contains("Jignesh: we ship on Friday"));
         assert!(
             prompt.contains("<transcript>"),
             "the transcript must be delimited so it cannot be read as instructions"

@@ -3584,7 +3584,7 @@ mod transcribe_cpp_live_tests {
 
     fn app_data() -> PathBuf {
         let roaming = std::env::var_os("APPDATA").expect("APPDATA is set on Windows");
-        PathBuf::from(roaming).join("com.abhishekbarali.speakoflow")
+        PathBuf::from(roaming).join("com.rajkotpodman.speakoflow")
     }
 
     fn models_dir() -> PathBuf {

@@ -174,7 +174,7 @@
 
             meta = {
               description = "A free, open source, local-first voice assistant (dictation, AI chat panel, screen vision) that works completely offline";
-              homepage = "https://github.com/AbhishekBarali/SpeakoFlow";
+              homepage = "https://github.com/rajkotpodman/aether-os";
               license = lib.licenses.mit;
               mainProgram = "speakoflow";
               platforms = supportedSystems;

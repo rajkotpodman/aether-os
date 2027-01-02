@@ -2,7 +2,7 @@
 
 What changed in each SpeakoFlow release. The release page on GitHub carries the
 highlights; this file has the full list. Versions before 2.0.0 are described on
-their [GitHub releases](https://github.com/AbhishekBarali/SpeakoFlow/releases).
+their [GitHub releases](https://github.com/rajkotpodman/aether-os/releases).
 
 ## 2.2.0
 
@@ -242,7 +242,7 @@ made on your computer; nothing is uploaded.
 | Linux x86_64         | `SpeakoFlow_2.2.0_amd64.deb` or `SpeakoFlow_2.2.0_amd64.AppImage`   |
 | Linux ARM64          | `SpeakoFlow_2.2.0_arm64.deb` or `SpeakoFlow_2.2.0_aarch64.AppImage` |
 
-Every commit: [v2.1.0...v2.2.0](https://github.com/AbhishekBarali/SpeakoFlow/compare/v2.1.0...v2.2.0)
+Every commit: [v2.1.0...v2.2.0](https://github.com/rajkotpodman/aether-os/compare/v2.1.0...v2.2.0)
 
 ## 2.1.0
 
@@ -399,7 +399,7 @@ shortcut is pressed, and the keys.
 | Linux x86_64         | `SpeakoFlow_2.1.0_amd64.deb` or `SpeakoFlow_2.1.0_amd64.AppImage`   |
 | Linux ARM64          | `SpeakoFlow_2.1.0_arm64.deb` or `SpeakoFlow_2.1.0_aarch64.AppImage` |
 
-Every commit: [v2.0.1...v2.1.0](https://github.com/AbhishekBarali/SpeakoFlow/compare/v2.0.1...v2.1.0)
+Every commit: [v2.0.1...v2.1.0](https://github.com/rajkotpodman/aether-os/compare/v2.0.1...v2.1.0)
 
 ## 2.0.1
 
@@ -492,7 +492,7 @@ Performance) and for the assistant (under its model picker).
 | Linux x86_64         | `SpeakoFlow_2.0.1_amd64.deb` or `SpeakoFlow_2.0.1_amd64.AppImage`   |
 | Linux ARM64          | `SpeakoFlow_2.0.1_arm64.deb` or `SpeakoFlow_2.0.1_aarch64.AppImage` |
 
-Every commit: [v2.0.0...v2.0.1](https://github.com/AbhishekBarali/SpeakoFlow/compare/v2.0.0...v2.0.1)
+Every commit: [v2.0.0...v2.0.1](https://github.com/rajkotpodman/aether-os/compare/v2.0.0...v2.0.1)
 
 ## 2.0.0
 
@@ -731,4 +731,4 @@ while the app stays open instead of only at launch.
 | Linux x86_64         | `SpeakoFlow_2.0.0_amd64.deb` or `SpeakoFlow_2.0.0_amd64.AppImage`   |
 | Linux ARM64          | `SpeakoFlow_2.0.0_arm64.deb` or `SpeakoFlow_2.0.0_aarch64.AppImage` |
 
-Every commit: [v1.4.0...v2.0.0](https://github.com/AbhishekBarali/SpeakoFlow/compare/v1.4.0...v2.0.0)
+Every commit: [v1.4.0...v2.0.0](https://github.com/rajkotpodman/aether-os/compare/v1.4.0...v2.0.0)

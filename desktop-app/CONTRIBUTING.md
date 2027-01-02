@@ -37,7 +37,7 @@ Before you begin, ensure you have the following installed:
 3. **Add upstream remote**:
 
    ```bash
-   git remote add upstream git@github.com:AbhishekBarali/SpeakoFlow.git
+   git remote add upstream git@github.com:rajkotpodman/SpeakoFlow.git
    ```
 
 4. **Install dependencies**:
@@ -88,7 +88,7 @@ For more details, see the Architecture section in [README.md](README.md) or [AGE
 
 ### Before Submitting a Bug Report
 
-1. **Search existing issues** at [github.com/AbhishekBarali/SpeakoFlow/issues](https://github.com/AbhishekBarali/SpeakoFlow/issues)
+1. **Search existing issues** at [github.com/rajkotpodman/SpeakoFlow/issues](https://github.com/rajkotpodman/aether-os/issues)
 2. **Try the latest release** to see if the issue has been fixed
 3. **Enable debug mode** (`Cmd/Ctrl+Shift+D`) to gather diagnostic information
 
@@ -131,10 +131,10 @@ Use the [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.md) when creatin
 **This is critical:** Before writing any code, please do the following:
 
 1. **Search existing issues and PRs** - Check both open AND closed issues and pull requests. Someone may have already addressed this, or there may be a reason it was closed.
-   - [Open issues](https://github.com/AbhishekBarali/SpeakoFlow/issues)
-   - [Closed issues](https://github.com/AbhishekBarali/SpeakoFlow/issues?q=is%3Aissue+is%3Aclosed)
-   - [Open PRs](https://github.com/AbhishekBarali/SpeakoFlow/pulls)
-   - [Closed PRs](https://github.com/AbhishekBarali/SpeakoFlow/pulls?q=is%3Apr+is%3Aclosed)
+   - [Open issues](https://github.com/rajkotpodman/aether-os/issues)
+   - [Closed issues](https://github.com/rajkotpodman/aether-os/issues?q=is%3Aissue+is%3Aclosed)
+   - [Open PRs](https://github.com/rajkotpodman/aether-os/pulls)
+   - [Closed PRs](https://github.com/rajkotpodman/aether-os/pulls?q=is%3Apr+is%3Aclosed)
 
 2. **If something was previously closed** - If you want to revisit a closed issue or PR, provide a strong argument for why it should be reconsidered.
 
@@ -191,7 +191,7 @@ Use the [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.md) when creatin
    ```
 
 7. **Create a Pull Request**:
-   - Go to the [SpeakoFlow repository](https://github.com/AbhishekBarali/SpeakoFlow)
+   - Go to the [SpeakoFlow repository](https://github.com/rajkotpodman/aether-os)
    - Click "New Pull Request"
    - Select your fork and branch
    - Fill out the PR template completely, including:
@@ -282,7 +282,7 @@ Look for issues labeled `good first issue` or `help wanted` if you're new to the
 
 ## 📞 Getting Help
 
-- **Issues**: Ask questions by opening a [GitHub issue](https://github.com/AbhishekBarali/SpeakoFlow/issues)
+- **Issues**: Ask questions by opening a [GitHub issue](https://github.com/rajkotpodman/aether-os/issues)
 
 ## 📜 License
 

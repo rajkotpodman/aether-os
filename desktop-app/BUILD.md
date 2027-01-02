@@ -55,7 +55,7 @@ ORT_LIB_LOCATION=$(brew --prefix onnxruntime)/lib ORT_PREFER_DYNAMIC_LINK=1 bun 
 > distribute a locally built Intel `.dmg`; use a CI artifact.
 
 Intel macOS is currently built in `test-build.yml` only, and is not yet part of
-any release. See [issue #19](https://github.com/AbhishekBarali/SpeakoFlow/issues/19).
+any release. See [issue #19](https://github.com/rajkotpodman/aether-os/issues/19).
 
 #### Windows
 
@@ -107,7 +107,7 @@ any release. See [issue #19](https://github.com/AbhishekBarali/SpeakoFlow/issues
 ### 1. Clone the Repository
 
 ```bash
-git clone git@github.com:AbhishekBarali/SpeakoFlow.git
+git clone git@github.com:rajkotpodman/SpeakoFlow.git
 cd SpeakoFlow
 ```
 

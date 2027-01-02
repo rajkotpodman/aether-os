@@ -1,7 +1,7 @@
 name: "Updater manifest"
 
 # Writes latest.json, the file every installed SpeakoFlow polls at
-#   https://github.com/AbhishekBarali/SpeakoFlow/releases/latest/download/latest.json
+#   https://github.com/rajkotpodman/aether-os/releases/latest/download/latest.json
 # and attaches it to a release. Runs once, after every platform has built, from
 # the signatures that are actually on the release (see
 # scripts/ci/updater-manifest.ts for why tauri-action's own copy is not used).

@@ -1269,12 +1269,12 @@ mod tests {
             segment(SpeakerSource::System, Some("spk_0"), "their line"),
         ];
         let speakers = vec![
-            speaker("me", "Abhishek", true),
+            speaker("me", "Jignesh", true),
             speaker("spk_0", "Priya", false),
         ];
 
         let labelled = label_segments(&segments, &speakers);
-        assert_eq!(labelled[0].0, "Abhishek");
+        assert_eq!(labelled[0].0, "Jignesh");
         assert_eq!(labelled[1].0, "Priya");
     }
 

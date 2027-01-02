@@ -29,9 +29,9 @@
 #         updates" is on.
 #
 #   4. bunx wrangler deploy
-#   5. curl https://feedback.speakoflow.com/health   → ok
+#   5. curl https://feedback.github.com/rajkotpodman/aether-os/health   → ok
 #
-# The app sends to https://feedback.speakoflow.com/v1/feedback
+# The app sends to https://feedback.github.com/rajkotpodman/aether-os/v1/feedback
 # (FEEDBACK_ENDPOINT in src-tauri/src/feedback.rs). Change both together.
 
 name = "speakoflow-feedback"
@@ -39,13 +39,13 @@ main = "src/index.ts"
 compatibility_date = "2026-09-01"
 workers_dev = false
 
-# speakoflow.com is a zone on the same Cloudflare account, so deploying creates
+# github.com/rajkotpodman/aether-os is a zone on the same Cloudflare account, so deploying creates
 # the DNS record and certificate for this hostname. It does not touch the
 # apex, www, or the Zoho MX records.
-routes = [{ pattern = "feedback.speakoflow.com", custom_domain = true }]
+routes = [{ pattern = "feedback.github.com/rajkotpodman/aether-os", custom_domain = true }]
 
 [vars]
-FEEDBACK_REPO = "AbhishekBarali/speakoflow-feedback"
+FEEDBACK_REPO = "rajkotpodman/speakoflow-feedback"
 
 # Rate limits are counted per Cloudflare location, not worldwide, and the
 # period can only be 10 or 60 seconds. The budget they protect is GitHub's:

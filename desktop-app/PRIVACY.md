@@ -8,7 +8,7 @@ computer, and the app works without an account, sign-in, or any tracking.
 
 This policy explains, in plain language, exactly what does and does not leave
 your device. If anything here is unclear, please open an issue on our
-[GitHub repository](https://github.com/AbhishekBarali/SpeakoFlow).
+[GitHub repository](https://github.com/rajkotpodman/aether-os).
 
 ---
 
@@ -165,7 +165,7 @@ you:
 No logs, recordings, transcripts, settings, or identifiers are included.
 
 **Where it goes.** The app sends the report over HTTPS to
-`feedback.speakoflow.com`, a small service the developer runs on Cloudflare
+`feedback.github.com/rajkotpodman/aether-os`, a small service the developer runs on Cloudflare
 Workers. It files the report as an issue in a private GitHub repository that
 only the developer can read, and stores attached screenshots as image files in
 that repository.
@@ -217,7 +217,7 @@ operating system and SpeakoFlow up to date.
 
 SpeakoFlow is open source under the MIT license. You can inspect exactly what the
 app does — including every network call — in the source code at
-<https://github.com/AbhishekBarali/SpeakoFlow>.
+<https://github.com/rajkotpodman/aether-os>.
 
 ## Changes to this policy
 
@@ -228,7 +228,7 @@ full history of this document is publicly visible.
 ## Contact
 
 Questions about privacy? Please open an issue on the
-[SpeakoFlow GitHub repository](https://github.com/AbhishekBarali/SpeakoFlow),
+[SpeakoFlow GitHub repository](https://github.com/rajkotpodman/aether-os),
 or use **Send feedback** in the app for anything you'd rather not post in
 public.
 

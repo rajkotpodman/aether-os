@@ -697,7 +697,7 @@ mod tests {
     #[test]
     fn the_field_holding_the_transcript_is_recognised() {
         assert!(resembles(
-            "please email Barali about the invoice",
+            "please email Kariya about the invoice",
             "please email brali about the invoice"
         ));
     }
@@ -707,7 +707,7 @@ mod tests {
     #[test]
     fn surrounding_text_does_not_break_recognition() {
         assert!(resembles(
-            "Hi team. please email Barali about the invoice. Thanks.",
+            "Hi team. please email Kariya about the invoice. Thanks.",
             "please email brali about the invoice"
         ));
     }
@@ -737,7 +737,7 @@ mod tests {
     #[test]
     fn one_corrected_word_does_not_reject_the_field() {
         assert!(resembles(
-            "send Kubernetes config to Barali today",
+            "send Kubernetes config to Kariya today",
             "send kubernets config to brali today"
         ));
     }
@@ -753,7 +753,7 @@ mod tests {
     #[test]
     fn recognition_ignores_casing() {
         assert!(resembles(
-            "PLEASE EMAIL BARALI ABOUT THE INVOICE",
+            "PLEASE EMAIL Kariya ABOUT THE INVOICE",
             "please email brali about the invoice"
         ));
     }

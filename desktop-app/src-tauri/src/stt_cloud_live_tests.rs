@@ -60,7 +60,7 @@ pub(crate) fn recordings_dir() -> Option<PathBuf> {
             .map(|home| PathBuf::from(home).join(".local/share"))
     }?;
     let dir = base
-        .join("com.abhishekbarali.speakoflow")
+        .join("com.rajkotpodman.speakoflow")
         .join("recordings");
     dir.is_dir().then_some(dir)
 }

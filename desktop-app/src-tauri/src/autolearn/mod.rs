@@ -1,6 +1,6 @@
 //! Learning a spelling from a correction the user already made.
 //!
-//! When someone dictates "email brali about it" and then fixes `brali` to `Barali`,
+//! When someone dictates "email brali about it" and then fixes `brali` to `Kariya`,
 //! they have supplied the highest-quality vocabulary signal the app can get: a word
 //! the recogniser got wrong, and the exact spelling it should have used. They did it
 //! anyway, because they wanted the text right. Learning it means the next dictation is

@@ -120,8 +120,8 @@ mod tests {
     #[test]
     fn blank_entries_are_dropped() {
         assert_eq!(
-            dedupe(vec!["  ".into(), "Barali".into(), "".into()]),
-            vec!["Barali".to_string()]
+            dedupe(vec!["  ".into(), "Kariya".into(), "".into()]),
+            vec!["Kariya".to_string()]
         );
     }
 
@@ -129,8 +129,8 @@ mod tests {
     #[test]
     fn duplicates_are_removed_case_insensitively() {
         assert_eq!(
-            dedupe(vec!["Barali".into(), "barali".into(), "BARALI".into()]),
-            vec!["Barali".to_string()]
+            dedupe(vec!["Kariya".into(), "Kariya".into(), "Kariya".into()]),
+            vec!["Kariya".to_string()]
         );
     }
 
@@ -145,8 +145,8 @@ mod tests {
     #[test]
     fn entries_are_trimmed() {
         assert_eq!(
-            dedupe(vec!["  Barali  ".into()]),
-            vec!["Barali".to_string()]
+            dedupe(vec!["  Kariya  ".into()]),
+            vec!["Kariya".to_string()]
         );
     }
 

@@ -1590,13 +1590,13 @@ mod tests {
     fn seeding_does_not_overwrite_a_user_supplied_name() {
         let (store, _dir) = temp_store();
         let id = store.create_meeting("Call", 0, None).unwrap();
-        store.set_speaker_name(id, "me", "Abhishek").unwrap();
+        store.set_speaker_name(id, "me", "Jignesh").unwrap();
 
         let conn = store.open().unwrap();
         store.ensure_speaker_on(&conn, id, "me", "You").unwrap();
 
         let speakers = store.speakers(id).unwrap();
-        assert_eq!(speakers[0].display_name, "Abhishek");
+        assert_eq!(speakers[0].display_name, "Jignesh");
     }
 
     #[test]

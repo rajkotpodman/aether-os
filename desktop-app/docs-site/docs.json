@@ -17,7 +17,7 @@
   "logo": {
     "light": "/logo/lockup.svg",
     "dark": "/logo/lockup-dark.svg",
-    "href": "https://www.speakoflow.com"
+    "href": "https://github.com/rajkotpodman/aether-os"
   },
   "favicon": "/favicon.png",
   "appearance": {
@@ -27,31 +27,31 @@
     "links": [
       {
         "label": "Download",
-        "href": "https://www.speakoflow.com"
+        "href": "https://github.com/rajkotpodman/aether-os"
       }
     ],
     "primary": {
       "type": "github",
-      "href": "https://github.com/AbhishekBarali/SpeakoFlow"
+      "href": "https://github.com/rajkotpodman/aether-os"
     }
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/AbhishekBarali/SpeakoFlow",
-      "website": "https://www.speakoflow.com"
+      "github": "https://github.com/rajkotpodman/aether-os",
+      "website": "https://github.com/rajkotpodman/aether-os"
     },
     "links": [
       {
         "header": "SpeakoFlow",
         "items": [
-          { "label": "Download", "href": "https://www.speakoflow.com" },
+          { "label": "Download", "href": "https://github.com/rajkotpodman/aether-os" },
           {
             "label": "Releases",
-            "href": "https://github.com/AbhishekBarali/SpeakoFlow/releases"
+            "href": "https://github.com/rajkotpodman/aether-os/releases"
           },
           {
             "label": "Repository",
-            "href": "https://github.com/AbhishekBarali/SpeakoFlow"
+            "href": "https://github.com/rajkotpodman/aether-os"
           }
         ]
       },
@@ -65,7 +65,7 @@
           { "label": "Privacy", "href": "/docs/reference/privacy" },
           {
             "label": "Report an issue",
-            "href": "https://github.com/AbhishekBarali/SpeakoFlow/issues"
+            "href": "https://github.com/rajkotpodman/aether-os/issues"
           }
         ]
       }
@@ -80,17 +80,17 @@
   "seo": {
     "indexing": "navigable",
     "metatags": {
-      "canonical": "https://www.speakoflow.com/docs",
+      "canonical": "https://github.com/rajkotpodman/aether-os/docs",
       "og:site_name": "SpeakoFlow Documentation",
       "og:type": "website",
-      "og:url": "https://www.speakoflow.com/docs",
+      "og:url": "https://github.com/rajkotpodman/aether-os/docs",
       "twitter:card": "summary_large_image"
     },
     "organization": {
       "name": "SpeakoFlow",
-      "url": "https://www.speakoflow.com",
-      "logo": "https://www.speakoflow.com/assets/img/logo/lockup.svg",
-      "sameAs": ["https://github.com/AbhishekBarali/SpeakoFlow"]
+      "url": "https://github.com/rajkotpodman/aether-os",
+      "logo": "https://github.com/rajkotpodman/aether-os/assets/img/logo/lockup.svg",
+      "sameAs": ["https://github.com/rajkotpodman/aether-os"]
     }
   },
   "search": {

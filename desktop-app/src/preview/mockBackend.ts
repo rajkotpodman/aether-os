@@ -797,7 +797,7 @@ const settings: Json = {
     : "parakeet-unified-en-0.6b",
   custom_words: fresh
     ? []
-    : ["Abhishek Barali", "SpeakoFlow", "firecrawl", "Gintama", "Tauri"],
+    : ["Jignesh Kariya", "SpeakoFlow", "firecrawl", "Gintama", "Tauri"],
   post_process_enabled: true,
   post_process_on_dictation: params.get("cleanupShortcut") === "dictation",
   post_process_skip_short: true,
@@ -2052,7 +2052,7 @@ const handlers: Record<string, (args: Json) => unknown> = {
   get_update_support: () => ({
     mode: "in_app",
     release_page:
-      "https://github.com/AbhishekBarali/SpeakoFlow/releases/latest",
+      "https://github.com/rajkotpodman/aether-os/releases/latest",
   }),
   get_feedback_system_info: () => ({
     app_version: "2.0.1",

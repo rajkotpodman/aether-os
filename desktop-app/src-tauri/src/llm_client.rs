@@ -232,15 +232,15 @@ fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<Header
     // `Referer` too — harmless everywhere, and some proxies still look at it.
     headers.insert(
         "HTTP-Referer",
-        HeaderValue::from_static("https://github.com/AbhishekBarali/SpeakoFlow"),
+        HeaderValue::from_static("https://github.com/rajkotpodman/aether-os"),
     );
     headers.insert(
         REFERER,
-        HeaderValue::from_static("https://github.com/AbhishekBarali/SpeakoFlow"),
+        HeaderValue::from_static("https://github.com/rajkotpodman/aether-os"),
     );
     headers.insert(
         USER_AGENT,
-        HeaderValue::from_static("SpeakoFlow/1.0 (+https://github.com/AbhishekBarali/SpeakoFlow)"),
+        HeaderValue::from_static("SpeakoFlow/1.0 (+https://github.com/rajkotpodman/aether-os)"),
     );
     headers.insert("X-Title", HeaderValue::from_static("SpeakoFlow"));
 

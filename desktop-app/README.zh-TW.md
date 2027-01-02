@@ -12,18 +12,18 @@
 說話，它就替你打字，任何應用程式都行。提問，它就回答。開啟對話，和它把問題聊清楚。<br />
 它也能幫你整理會議紀錄。免費、開源，預設在本機執行。
 
-[![Latest release](https://img.shields.io/badge/release-v2.2.0-0A7A70)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v2.2.0-0A7A70)](https://github.com/rajkotpodman/aether-os/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-informational)](#安裝)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 
 <img src="assets/readme/demo.webp" width="760" alt="SpeakoFlow 示範：口述一封電子郵件並自動輸入，請助理翻譯選取的文字並以答案取代，接著與助理進行語音對話" />
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?logo=windows&logoColor=white&style=for-the-badge)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
-[![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white&style=for-the-badge)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
-[![Download for Linux](https://img.shields.io/badge/Download-Linux-FCC624?logo=linux&logoColor=black&style=for-the-badge)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?logo=windows&logoColor=white&style=for-the-badge)](https://github.com/rajkotpodman/aether-os/releases/latest)
+[![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white&style=for-the-badge)](https://github.com/rajkotpodman/aether-os/releases/latest)
+[![Download for Linux](https://img.shields.io/badge/Download-Linux-FCC624?logo=linux&logoColor=black&style=for-the-badge)](https://github.com/rajkotpodman/aether-os/releases/latest)
 
-[官方網站](https://www.speakoflow.com) &nbsp;·&nbsp; [使用文件](https://www.speakoflow.com/docs) &nbsp;·&nbsp; [所有版本](https://github.com/AbhishekBarali/SpeakoFlow/releases)
+[官方網站](https://github.com/rajkotpodman/aether-os) &nbsp;·&nbsp; [使用文件](https://github.com/rajkotpodman/aether-os/docs) &nbsp;·&nbsp; [所有版本](https://github.com/rajkotpodman/aether-os/releases)
 
 </div>
 
@@ -143,7 +143,7 @@ AI 整理預設關閉。啟用後，它可以有自己的快速鍵（語音輸�
 - **使用 Flow 生成。** 以「Hey Flow」開頭開始口述，描述你想寫的內容，貼上的會是寫好的文字，而不是你的原話。預設關閉，可在「設定 → 語音輸入」中啟用。
 - **20 種介面語言。**
 
-每項功能在[使用文件](https://www.speakoflow.com/docs)中都有專屬頁面。
+每項功能在[使用文件](https://github.com/rajkotpodman/aether-os/docs)中都有專屬頁面。
 
 ## 介面一覽
 
@@ -185,7 +185,7 @@ Esc 只在有工作進行時（例如正在錄音，或正在朗讀回答）才�
 
 在 Mac 上，請把「系統設定 → 鍵盤 → 按下 🌐 鍵來」設為「不執行任何動作」，否則按下地球鍵時還會開啟表情符號選擇器。原本使用舊版 Option + Space 預設快速鍵的 Mac，更新後會保留原來的設定。
 
-指令碼與視窗管理員可以透過 `--toggle-transcription` 等[命令列參數](https://www.speakoflow.com/docs/settings/cli)控制 SpeakoFlow。
+指令碼與視窗管理員可以透過 `--toggle-transcription` 等[命令列參數](https://github.com/rajkotpodman/aether-os/docs/settings/cli)控制 SpeakoFlow。
 
 ## 模型與服務供應商
 
@@ -209,11 +209,11 @@ Esc 只在有工作進行時（例如正在錄音，或正在朗讀回答）才�
 - **網路搜尋**：如果你啟用了它。搜尋服務會收到搜尋字詞。
 - **意見回饋**：如果你從應用程式內傳送意見回饋。傳送的內容與對話框中顯示的完全相同，而且只會送到一個僅有開發者能查看的私人問題追蹤系統。
 
-API 金鑰儲存在系統鑰匙圈中。記憶在你啟用之前都是關閉的，而且只儲存在你的電腦上，你可以查看、編輯或清除。更多細節請見[隱私頁面](https://www.speakoflow.com/docs/reference/privacy)。
+API 金鑰儲存在系統鑰匙圈中。記憶在你啟用之前都是關閉的，而且只儲存在你的電腦上，你可以查看、編輯或清除。更多細節請見[隱私頁面](https://github.com/rajkotpodman/aether-os/docs/reference/privacy)。
 
 ## 安裝
 
-請從 [Releases](https://github.com/AbhishekBarali/SpeakoFlow/releases) 頁面下載最新版本。首次啟動時你需要選擇一個語音模型，模型下載期間會有一段簡短的導覽介紹快速鍵。
+請從 [Releases](https://github.com/rajkotpodman/aether-os/releases) 頁面下載最新版本。首次啟動時你需要選擇一個語音模型，模型下載期間會有一段簡短的導覽介紹快速鍵。
 
 還在使用 1.4 或更早的版本？這些版本無法自行更新到 2.0，請從 Releases 下載一次 2.0，直接覆蓋安裝舊版即可。你的設定和歷史紀錄都會保留。從 2.0 開始，更新都能在應用程式內完成。
 
@@ -266,7 +266,7 @@ SpeakoFlow 會在背景檢查新版本，並在「設定 → 關於」中安裝�
 需要先安裝 [Rust](https://rustup.rs/) 與 [Bun](https://bun.sh/)。
 
 ```bash
-git clone https://github.com/AbhishekBarali/SpeakoFlow.git
+git clone https://github.com/rajkotpodman/aether-os.git
 cd SpeakoFlow
 bun install
 mkdir -p src-tauri/resources/models
@@ -290,11 +290,11 @@ bun run tauri dev
 
 <sub>價格與平台資訊取自各產品官網，查閱於 2026 年 10 月。</sub>
 
-SpeakoFlow 的語音輸入核心來自 [Handy](https://github.com/cjpais/Handy)；如果你只需要語音輸入，Handy 是很好的選擇。更多細節：[SpeakoFlow 與 Wispr Flow 比較](https://www.speakoflow.com/blog/speakoflow-vs-wispr-flow)，以及[免費開源的 Wispr Flow 替代方案](https://www.speakoflow.com/blog/best-free-open-source-wispr-flow-alternatives)。
+SpeakoFlow 的語音輸入核心來自 [Handy](https://github.com/cjpais/Handy)；如果你只需要語音輸入，Handy 是很好的選擇。更多細節：[SpeakoFlow 與 Wispr Flow 比較](https://github.com/rajkotpodman/aether-os/blog/speakoflow-vs-wispr-flow)，以及[免費開源的 Wispr Flow 替代方案](https://github.com/rajkotpodman/aether-os/blog/best-free-open-source-wispr-flow-alternatives)。
 
 ## 疑難排解
 
-下方列出常見問題。其他問題請查看[疑難排解文件](https://www.speakoflow.com/docs/reference/troubleshooting)或[建立 issue](https://github.com/AbhishekBarali/SpeakoFlow/issues)。
+下方列出常見問題。其他問題請查看[疑難排解文件](https://github.com/rajkotpodman/aether-os/docs/reference/troubleshooting)或[建立 issue](https://github.com/rajkotpodman/aether-os/issues)。
 
 <details>
 <summary><b>macOS：會議只錄到我這一方的聲音</b></summary>
@@ -360,7 +360,7 @@ macOS 沒有提供應用程式直接錄製電腦播放聲音的方式。Windows 
 
 歡迎參與貢獻。[CONTRIBUTING.md](CONTRIBUTING.md) 說明如何開始，[CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md) 說明如何翻譯應用程式。
 
-發現問題或有新點子？可以在應用程式內使用「傳送意見回饋」（「設定」旁邊的 **?**），或[建立 issue](https://github.com/AbhishekBarali/SpeakoFlow/issues)。
+發現問題或有新點子？可以在應用程式內使用「傳送意見回饋」（「設定」旁邊的 **?**），或[建立 issue](https://github.com/rajkotpodman/aether-os/issues)。
 
 ## 授權與致謝
 
@@ -374,6 +374,6 @@ SpeakoFlow 依 [MIT License](LICENSE) 發布。
 
 <div align="center">
 
-作者：[Abhishek Barali](https://github.com/AbhishekBarali) · [speakoflow.com](https://www.speakoflow.com)
+作者：[Jignesh Kariya](https://github.com/rajkotpodman) · [github.com/rajkotpodman/aether-os](https://github.com/rajkotpodman/aether-os)
 
 </div>

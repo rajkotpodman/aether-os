@@ -23,7 +23,7 @@ use specta::Type;
 use std::time::Duration;
 use tauri::AppHandle;
 
-pub const FEEDBACK_ENDPOINT: &str = "https://feedback.speakoflow.com/v1/feedback";
+pub const FEEDBACK_ENDPOINT: &str = "https://feedback.github.com/rajkotpodman/aether-os/v1/feedback";
 
 /// Mirrors the Worker's limits so the dialog can say no before a round trip.
 pub const MIN_MESSAGE_CHARS: usize = 3;

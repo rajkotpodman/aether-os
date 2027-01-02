@@ -46,13 +46,13 @@ Feedback is the one thing that reaches the developer, and only when you press Se
 
 No logs, recordings, transcripts, settings, or identifiers are included.
 
-The report goes over HTTPS to `feedback.speakoflow.com`, a small service the developer runs on Cloudflare Workers. It becomes an issue in a private GitHub repository, with any screenshots stored as image files beside it. Your IP address is used only to limit how many reports one address can send a minute. It is not saved with the report or in the service's logs, and it is never passed to GitHub.
+The report goes over HTTPS to `feedback.github.com/rajkotpodman/aether-os`, a small service the developer runs on Cloudflare Workers. It becomes an issue in a private GitHub repository, with any screenshots stored as image files beside it. Your IP address is used only to limit how many reports one address can send a minute. It is not saved with the report or in the service's logs, and it is never passed to GitHub.
 
 Reports are kept until the developer deletes them. To have yours deleted, send another message through the dialog asking for it, from the same email if you left one.
 
 ## API keys
 
-Provider API keys are stored in your operating system's credential store: Windows Credential Manager, the macOS Keychain, or the Linux Secret Service, under the service name `com.abhishekbarali.speakoflow`.
+Provider API keys are stored in your operating system's credential store: Windows Credential Manager, the macOS Keychain, or the Linux Secret Service, under the service name `com.rajkotpodman.speakoflow`.
 
 Keys are read into memory once at load and cached. The credential store is never hit in the hot path.
 
@@ -76,4 +76,4 @@ On Linux, the handy-keys engine reads `/dev/input/event*` directly, which is why
 
 ## The full privacy policy
 
-The complete privacy policy is in [`PRIVACY.md`](https://github.com/AbhishekBarali/SpeakoFlow/blob/main/PRIVACY.md) in the repository, versioned in Git so the full history is publicly visible.
+The complete privacy policy is in [`PRIVACY.md`](https://github.com/rajkotpodman/aether-os/blob/main/PRIVACY.md) in the repository, versioned in Git so the full history is publicly visible.

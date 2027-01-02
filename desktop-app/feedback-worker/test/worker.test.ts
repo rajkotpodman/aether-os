@@ -34,7 +34,7 @@ function request(
   body: unknown,
   init: { headers?: Record<string, string>; method?: string } = {},
 ) {
-  return new Request("https://feedback.speakoflow.com/v1/feedback", {
+  return new Request("https://feedback.github.com/rajkotpodman/aether-os/v1/feedback", {
     method: init.method ?? "POST",
     headers: {
       "Content-Type": "application/json",

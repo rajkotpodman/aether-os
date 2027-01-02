@@ -7,7 +7,7 @@
 #
 # Usage in your flake:
 #
-#   inputs.speakoflow.url = "github:AbhishekBarali/SpeakoFlow";
+#   inputs.speakoflow.url = "github:rajkotpodman/SpeakoFlow";
 #
 #   nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
 #     modules = [

@@ -10,7 +10,7 @@ interface AppLanguageSelectorProps {
   grouped?: boolean;
 }
 
-// TODO(Abhishek): App language is broken. Reported 2026-09-27: picking a
+// TODO(Jignesh): App language is broken. Reported 2026-09-27: picking a
 // language here no longer changes the app. Deliberately left as-is for now
 // (the dropdown's scroll-jump was fixed separately in `ui/Dropdown.tsx`; that
 // was a different bug). Not investigated yet. Places to start: the

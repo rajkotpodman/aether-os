@@ -90,7 +90,7 @@ LAUNCH_PLAN.md
 # checklists, provider audits, prompt references, redesign write-ups. These are
 # local scratch documents, not product documentation, so the whole folder stays
 # out of the public repo. User-facing docs live in README.md, BUILD.md,
-# CONTRIBUTING.md, PRIVACY.md and on speakoflow.com/docs.
+# CONTRIBUTING.md, PRIVACY.md and on github.com/rajkotpodman/aether-os/docs.
 docs/
 
 # Demo / marketing capture tooling (not shipped, regenerable, dev-only).

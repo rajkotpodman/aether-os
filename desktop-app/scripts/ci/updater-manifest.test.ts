@@ -77,7 +77,7 @@ describe("the shipped config", () => {
 
   test("polls this repository's latest release", () => {
     expect(conf.plugins.updater.endpoints).toEqual([
-      "https://github.com/AbhishekBarali/SpeakoFlow/releases/latest/download/latest.json",
+      "https://github.com/rajkotpodman/aether-os/releases/latest/download/latest.json",
     ]);
   });
 });
@@ -151,7 +151,7 @@ describe("buildManifest", () => {
     version: "1.5.0",
     notes: "What's new",
     pubDate: "2026-09-28T00:00:00.000Z",
-    repo: "AbhishekBarali/SpeakoFlow",
+    repo: "rajkotpodman/SpeakoFlow",
     tag: "v1.5.0",
     assetNames: V140_ASSETS,
     signatures: signaturesFor(V140_ASSETS),
@@ -190,7 +190,7 @@ describe("buildManifest", () => {
 
   test("links pin the tag, so a draft's untagged URL never leaks in", () => {
     expect(manifest.platforms["linux-x86_64-deb"]).toEqual({
-      url: "https://github.com/AbhishekBarali/SpeakoFlow/releases/download/v1.5.0/SpeakoFlow_1.5.0_amd64.deb",
+      url: "https://github.com/rajkotpodman/aether-os/releases/download/v1.5.0/SpeakoFlow_1.5.0_amd64.deb",
       signature: "sig-of-SpeakoFlow_1.5.0_amd64.deb",
     });
   });
@@ -206,7 +206,7 @@ describe("buildManifest", () => {
       "SpeakoFlow_1.5.0_amd64.deb",
     );
     expect(manifest.speakoflow.release_url).toBe(
-      "https://github.com/AbhishekBarali/SpeakoFlow/releases/tag/v1.5.0",
+      "https://github.com/rajkotpodman/aether-os/releases/tag/v1.5.0",
     );
   });
 
@@ -218,7 +218,7 @@ describe("buildManifest", () => {
       version: "1.5.0",
       notes: "",
       pubDate: "2026-09-28T00:00:00.000Z",
-      repo: "AbhishekBarali/SpeakoFlow",
+      repo: "rajkotpodman/SpeakoFlow",
       tag: "v1.5.0",
       assetNames: names,
       signatures: signaturesFor(names),
@@ -236,7 +236,7 @@ describe("buildManifest", () => {
       version: "1.5.0",
       notes: "",
       pubDate: "2026-09-28T00:00:00.000Z",
-      repo: "AbhishekBarali/SpeakoFlow",
+      repo: "rajkotpodman/SpeakoFlow",
       tag: "v1.5.0",
       assetNames: names,
       signatures: new Map(names.map((name) => [name, "s"])),
@@ -252,7 +252,7 @@ describe("buildManifest", () => {
       version: "1.5.0",
       notes: "x".repeat(20000),
       pubDate: "2026-09-28T00:00:00.000Z",
-      repo: "AbhishekBarali/SpeakoFlow",
+      repo: "rajkotpodman/SpeakoFlow",
       tag: "v1.5.0",
       assetNames: [],
       signatures: new Map(),
@@ -304,7 +304,7 @@ describe("notesForApp (the update card renders markdown with HTML off)", () => {
       version: "2.0.1",
       notes: "Intro.\n\n<br />\n\n### New\n\n- Thing.<br />\n",
       pubDate: "2026-10-11T00:00:00.000Z",
-      repo: "AbhishekBarali/SpeakoFlow",
+      repo: "rajkotpodman/SpeakoFlow",
       tag: "v2.0.1",
       assetNames: [],
       signatures: new Map(),
@@ -365,7 +365,7 @@ describe("appNotes (the card's own text in the release body)", () => {
       version: "2.2.0",
       notes: page,
       pubDate: "2026-10-21T00:00:00.000Z",
-      repo: "AbhishekBarali/SpeakoFlow",
+      repo: "rajkotpodman/SpeakoFlow",
       tag: "v2.2.0",
       assetNames: [],
       signatures: new Map(),
@@ -390,7 +390,7 @@ describe("tagMatchesVersion", () => {
 });
 
 describe("removing the .sig files after the manifest is written", () => {
-  const repo = "AbhishekBarali/SpeakoFlow";
+  const repo = "rajkotpodman/SpeakoFlow";
   const signatures = signaturesFor(V140_ASSETS);
   const manifest = buildManifest({
     version: "1.5.0",

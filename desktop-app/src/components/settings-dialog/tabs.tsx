@@ -369,7 +369,7 @@ export const AdvancedTab: React.FC = () => {
   );
 };
 
-const REPO_URL = "https://github.com/AbhishekBarali/SpeakoFlow";
+const REPO_URL = "https://github.com/rajkotpodman/aether-os";
 
 export const AboutTab: React.FC = () => {
   const { t } = useTranslation();
@@ -457,7 +457,7 @@ export const AboutTab: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void openUrl("https://www.speakoflow.com/docs")}
+            onClick={() => void openUrl("https://github.com/rajkotpodman/aether-os/docs")}
           >
             {t("settingsDialog.about.openDocs")}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

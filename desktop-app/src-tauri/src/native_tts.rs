@@ -2814,7 +2814,7 @@ mod tests {
             .or_else(|| {
                 std::env::var_os("APPDATA").map(|appdata| {
                     PathBuf::from(appdata)
-                        .join("com.abhishekbarali.speakoflow")
+                        .join("com.rajkotpodman.speakoflow")
                         .join("models")
                 })
             })

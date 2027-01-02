@@ -1537,7 +1537,7 @@ pub struct AppSettings {
     /// **Off by default, and it must stay that way.** Unlike every other setting
     /// here, turning this on means the app reads the contents of a text field in
     /// another application — the one just dictated into — in order to notice that
-    /// "brali" became "Barali". That is worth doing, because a correction the user
+    /// "brali" became "Kariya". That is worth doing, because a correction the user
     /// already made is the highest-quality vocabulary signal available and it costs
     /// them no extra interaction. But it is not something to enable on anyone's
     /// behalf.

@@ -147,7 +147,7 @@ impl VoiceConversation {
     /// it too.
     ///
     /// A pause longer than the pace setting ends the utterance and starts a
-    /// turn, so "my name is Abhishek — <pause> — can you help me with this?" is
+    /// turn, so "my name is Jignesh — <pause> — can you help me with this?" is
     /// two utterances. Resuming speech supersedes the first one's turn, and
     /// transcription almost always loses that race (it is still running when the
     /// user's next word arrives, and on a cloud engine or a cold local model it
@@ -1012,14 +1012,14 @@ mod tests {
     #[test]
     fn speech_superseded_before_its_turn_is_carried_into_the_next_one() {
         let voice = live_session(1);
-        voice.carry("my name is Abhishek");
+        voice.carry("my name is Jignesh");
         voice.session.lock().unwrap().ticket = Some(VoiceTicket {
             session: 1,
             turn: 2,
         });
         assert_eq!(
             voice.with_carried("can you help me with this?"),
-            "my name is Abhishek can you help me with this?"
+            "my name is Jignesh can you help me with this?"
         );
         // Taken once: the next turn starts from what was actually said then.
         assert_eq!(voice.with_carried("and this too"), "and this too");

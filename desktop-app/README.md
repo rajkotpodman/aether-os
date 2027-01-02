@@ -12,18 +12,18 @@
 Talk and it types, in any app. Ask and it answers. Start a conversation and talk it through.<br />
 It also writes up your meetings. Free, open source, and local by default.
 
-[![Latest release](https://img.shields.io/badge/release-v2.2.0-0A7A70)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v2.2.0-0A7A70)](https://github.com/rajkotpodman/aether-os/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-informational)](#install)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 
 <img src="assets/readme/demo.webp" width="760" alt="SpeakoFlow in action: dictating an email that types itself out, asking the assistant to translate selected text and replacing it with the answer, then a spoken conversation with the assistant" />
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?logo=windows&logoColor=white&style=for-the-badge)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
-[![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white&style=for-the-badge)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
-[![Download for Linux](https://img.shields.io/badge/Download-Linux-FCC624?logo=linux&logoColor=black&style=for-the-badge)](https://github.com/AbhishekBarali/SpeakoFlow/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?logo=windows&logoColor=white&style=for-the-badge)](https://github.com/rajkotpodman/aether-os/releases/latest)
+[![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white&style=for-the-badge)](https://github.com/rajkotpodman/aether-os/releases/latest)
+[![Download for Linux](https://img.shields.io/badge/Download-Linux-FCC624?logo=linux&logoColor=black&style=for-the-badge)](https://github.com/rajkotpodman/aether-os/releases/latest)
 
-[Website](https://www.speakoflow.com) &nbsp;·&nbsp; [Documentation](https://www.speakoflow.com/docs) &nbsp;·&nbsp; [All releases](https://github.com/AbhishekBarali/SpeakoFlow/releases)
+[Website](https://github.com/rajkotpodman/aether-os) &nbsp;·&nbsp; [Documentation](https://github.com/rajkotpodman/aether-os/docs) &nbsp;·&nbsp; [All releases](https://github.com/rajkotpodman/aether-os/releases)
 
 </div>
 
@@ -198,7 +198,7 @@ write yourself.
   off by default, under Settings → Dictation.
 - **20 interface languages.**
 
-Each feature has its own page in the [documentation](https://www.speakoflow.com/docs).
+Each feature has its own page in the [documentation](https://github.com/rajkotpodman/aether-os/docs).
 
 ## A look around
 
@@ -257,7 +257,7 @@ Nothing**, or the globe key opens the emoji picker as well. Macs that were on
 the older Option + Space default keep it after updating.
 
 Scripts and window managers can control SpeakoFlow with
-[command-line flags](https://www.speakoflow.com/docs/settings/cli) such as
+[command-line flags](https://github.com/rajkotpodman/aether-os/docs/settings/cli) such as
 `--toggle-transcription`.
 
 ## Models and providers
@@ -291,12 +291,12 @@ Data leaves your computer only for things you set up yourself:
 
 API keys live in your system keychain. Memory is off until you turn it on, and
 it stays on your computer where you can view, edit, or erase it. More detail is
-on the [privacy page](https://www.speakoflow.com/docs/reference/privacy).
+on the [privacy page](https://github.com/rajkotpodman/aether-os/docs/reference/privacy).
 
 ## Install
 
 Download the latest build from the
-[Releases](https://github.com/AbhishekBarali/SpeakoFlow/releases) page. On
+[Releases](https://github.com/rajkotpodman/aether-os/releases) page. On
 first launch you pick a speech model, and a short tour shows the shortcuts
 while it downloads.
 
@@ -383,7 +383,7 @@ page.
 You need [Rust](https://rustup.rs/) and [Bun](https://bun.sh/).
 
 ```bash
-git clone https://github.com/AbhishekBarali/SpeakoFlow.git
+git clone https://github.com/rajkotpodman/aether-os.git
 cd SpeakoFlow
 bun install
 mkdir -p src-tauri/resources/models
@@ -417,14 +417,14 @@ on the processor; and meeting speaker labels on WeSpeaker voice embeddings.
 
 SpeakoFlow's dictation core comes from [Handy](https://github.com/cjpais/Handy),
 which is a good choice if dictation is all you need. More detail:
-[SpeakoFlow vs Wispr Flow](https://www.speakoflow.com/blog/speakoflow-vs-wispr-flow)
-and [free and open-source Wispr Flow alternatives](https://www.speakoflow.com/blog/best-free-open-source-wispr-flow-alternatives).
+[SpeakoFlow vs Wispr Flow](https://github.com/rajkotpodman/aether-os/blog/speakoflow-vs-wispr-flow)
+and [free and open-source Wispr Flow alternatives](https://github.com/rajkotpodman/aether-os/blog/best-free-open-source-wispr-flow-alternatives).
 
 ## Troubleshooting
 
 The common problems are below. For anything else, see the
-[troubleshooting docs](https://www.speakoflow.com/docs/reference/troubleshooting)
-or [open an issue](https://github.com/AbhishekBarali/SpeakoFlow/issues).
+[troubleshooting docs](https://github.com/rajkotpodman/aether-os/docs/reference/troubleshooting)
+or [open an issue](https://github.com/rajkotpodman/aether-os/issues).
 
 <details>
 <summary><b>macOS: a meeting only records my side of the call</b></summary>
@@ -514,7 +514,7 @@ latest version can help.
 Where SpeakoFlow is heading, written down here so the project's direction is
 public and dated. These are ideas, not promises: the order isn't a schedule,
 some will change shape, and some will be dropped. If one matters to you, say
-so in an [issue](https://github.com/AbhishekBarali/SpeakoFlow/issues).
+so in an [issue](https://github.com/rajkotpodman/aether-os/issues).
 
 *Last revised October 2026.*
 
@@ -611,7 +611,7 @@ get started, and [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md)
 covers translating the app.
 
 Found a bug or have an idea? Use **Send feedback** in the app (the **?** next
-to Settings), or [open an issue](https://github.com/AbhishekBarali/SpeakoFlow/issues).
+to Settings), or [open an issue](https://github.com/rajkotpodman/aether-os/issues).
 
 ## License and credits
 
@@ -633,6 +633,6 @@ public, so a build against a modified LAME is always possible.
 
 <div align="center">
 
-Made by [Abhishek Barali](https://github.com/AbhishekBarali) · [speakoflow.com](https://www.speakoflow.com)
+Made by [Jignesh Kariya](https://github.com/rajkotpodman) · [github.com/rajkotpodman/aether-os](https://github.com/rajkotpodman/aether-os)
 
 </div>
