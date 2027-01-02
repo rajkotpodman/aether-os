@@ -1,4 +1,4 @@
-import iconUrl from "../../../../Logo/final-v2/png/icon-256.png";
+import iconUrl from "@/assets/icon-256.png";
 import jakartaUrl from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
 import jakartaExtUrl from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-wght-normal.woff2?url";
 import jakartaVietUrl from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-vietnamese-wght-normal.woff2?url";
