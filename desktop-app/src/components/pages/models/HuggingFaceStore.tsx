@@ -16,6 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useNavigation } from "@/components/shell/navigation";
+import {
+  isGgufOnlyRepo,
+  resolveCloudModelId,
+} from "@/lib/hfUtils";
 import {
   evaluateModelFit,
   HARDWARE_SIMULATOR_PRESETS,
@@ -34,8 +39,17 @@ interface HfRepoItem {
   likes?: number;
   pipeline_tag?: string;
   gated?: boolean | string;
-  cardData?: { license?: string | string[] };
+  cardData?: { license?: string | string[]; base_model?: string | string[] };
   siblings?: Array<{ rfilename: string }>;
+}
+
+function getLocalHfHeader(): Record<string, string> {
+  try {
+    const t = window.localStorage.getItem("aether_hf_token_v1")?.trim();
+    return t ? { "x-hf-token": t } : {};
+  } catch {
+    return {};
+  }
 }
 
 interface HfInspectedFile {
@@ -79,6 +93,8 @@ function formatBytes(bytes: number): string {
 }
 
 export const HuggingFaceStore: React.FC = () => {
+  const { navigateRoot } = useNavigation();
+  const [missingHfTokenBanner, setMissingHfTokenBanner] = useState(false);
   const [liveHw, setLiveHw] = useState<HardwareProfile>({
     totalRamGb: 16,
     availableRamGb: 10,
@@ -266,25 +282,62 @@ export const HuggingFaceStore: React.FC = () => {
     }
   };
 
-  const handleCloudRun = async (repo: string) => {
+  const handleCloudRun = async (
+    repo: string,
+    opts?: { isGgufOnly?: boolean; baseModelHint?: string | null },
+  ) => {
     toast.info(`Running ${repo} via Hugging Face Cloud Router…`);
     try {
       const resp = await fetch("/api/hf/cloud-run", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getLocalHfHeader(),
+        },
         body: JSON.stringify({
           model: repo,
           prompt: "Reply with one short sentence confirming you are online via AetherOS.",
           policy: "fastest",
+          isGgufOnly: opts?.isGgufOnly,
+          baseModelHint: opts?.baseModelHint ?? undefined,
         }),
       });
-      const d = (await resp.json()) as { ok?: boolean; reply?: string; error?: string };
+      const d = (await resp.json()) as {
+        ok?: boolean;
+        reply?: string;
+        resolvedFrom?: string | null;
+        activeModel?: string;
+        code?: string;
+        error?: string;
+      };
       if (resp.ok && d.ok) {
-        setCloudReply(d.reply || "Connected.");
-        await registerModel({ id: `hf-cloud::${repo}`, repo, backend: "hf_cloud" });
-        toast.success("HF Cloud Router responded!");
+        setMissingHfTokenBanner(false);
+        const prefix = d.resolvedFrom
+          ? `[Routed ${d.resolvedFrom} → ${d.activeModel}] `
+          : "";
+        setCloudReply(`${prefix}${d.reply || "Connected."}`);
+        await registerModel({
+          id: `hf-cloud::${d.activeModel || repo}`,
+          repo: d.activeModel || repo,
+          backend: "hf_cloud",
+        });
+        toast.success(
+          d.resolvedFrom
+            ? `HF Cloud Router responded via base model ${d.activeModel}`
+            : "HF Cloud Router responded!",
+        );
       } else {
-        toast.error(d.error || "HF Cloud Router failed");
+        if (d.code === "missing_hf_token" || resp.status === 503) {
+          setMissingHfTokenBanner(true);
+          toast.error("HF_TOKEN is not configured — click Open Settings & Vault to add it.", {
+            action: {
+              label: "Open Settings & Vault",
+              onClick: () => navigateRoot("settings"),
+            },
+          });
+        } else {
+          toast.error(d.error || "HF Cloud Router failed");
+        }
       }
     } catch {
       toast.error("HF Cloud Router request failed");
@@ -414,6 +467,25 @@ export const HuggingFaceStore: React.FC = () => {
         </div>
       )}
 
+      {/* Missing HF_TOKEN Inline Action Banner */}
+      {missingHfTokenBanner && (
+        <div
+          data-testid="hf-missing-token-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs"
+        >
+          <span className="text-ink">
+            <strong>HF_TOKEN is not configured.</strong> Add your Hugging Face token (with <em>Make calls to Inference Providers</em>) to run models in the cloud.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigateRoot("settings")}
+            className="cursor-pointer rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-primary hover:opacity-90"
+          >
+            Open Settings &amp; Vault to Add HF Token
+          </button>
+        </div>
+      )}
+
       {/* Search + Sort + Category Filter Chips */}
       <div className="spatial-glass space-y-3 rounded-2xl p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -472,6 +544,8 @@ export const HuggingFaceStore: React.FC = () => {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {repos.map((repo) => {
           const hasGguf = repo.siblings?.some((s) => /\.gguf$/i.test(s.rfilename));
+          const ggufOnly = isGgufOnlyRepo(repo);
+          const cloudInfo = resolveCloudModelId(repo.id, repo.cardData, ggufOnly);
           const license = Array.isArray(repo.cardData?.license)
             ? repo.cardData?.license[0]
             : repo.cardData?.license;
@@ -514,15 +588,35 @@ export const HuggingFaceStore: React.FC = () => {
                 >
                   Inspect &amp; Fit
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCloudRun(repo.id)}
-                  title="Run via Hugging Face Inference Providers Cloud Router"
-                  className="flex cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/12 px-2.5 py-1.5 text-xs font-medium text-sky-400 transition hover:bg-sky-500/20"
-                >
-                  <Cloud className="h-3.5 w-3.5" />
-                  Cloud
-                </button>
+                {cloudInfo.isGgufOnlyWithoutBase ? (
+                  <button
+                    type="button"
+                    disabled
+                    title="Use Inspect & Fit to download locally"
+                    className="flex cursor-not-allowed items-center gap-1 rounded-xl border border-hairline bg-surface-muted px-2.5 py-1.5 text-xs font-medium text-muted opacity-75"
+                  >
+                    Local Only
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCloudRun(repo.id, {
+                        isGgufOnly: ggufOnly,
+                        baseModelHint: cloudInfo.resolvedFrom ? cloudInfo.targetModel : null,
+                      })
+                    }
+                    title={
+                      cloudInfo.resolvedFrom
+                        ? `Routes via base model ${cloudInfo.targetModel} on Hugging Face Cloud`
+                        : "Run via Hugging Face Inference Providers Cloud Router"
+                    }
+                    className="flex cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/12 px-2.5 py-1.5 text-xs font-medium text-sky-400 transition hover:bg-sky-500/20"
+                  >
+                    <Cloud className="h-3.5 w-3.5" />
+                    {cloudInfo.resolvedFrom ? "Cloud (Base)" : "Cloud"}
+                  </button>
+                )}
               </div>
             </div>
           );

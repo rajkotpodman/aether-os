@@ -14,6 +14,7 @@ import {
   formatGroqErrorMessage,
   migrateDeprecatedGroqModel,
 } from "./desktop-app/src/lib/groqModels.ts";
+import { resolveCloudModelId, resolveHfToken } from "./desktop-app/src/lib/hfUtils.ts";
 import {
   classifyToolRisk,
   isApprovalUtterance,
@@ -171,6 +172,7 @@ interface ProviderConfigFile {
   groqApiKey?: string;
   groqModel?: string;
   groqSttModel?: string;
+  hfToken?: string;
   updatedAt?: string;
 }
 
@@ -4632,11 +4634,21 @@ async function vramHandoffToHeavyWorker(): Promise<{ unloaded: string[] }> {
   return { unloaded };
 }
 
-function hfHeaders(targetUrl: string): Record<string, string> {
+function getEffectiveHfToken(req?: Request): string {
+  const headerRaw = req?.headers?.["x-hf-token"];
+  const headerToken = Array.isArray(headerRaw) ? headerRaw[0] : headerRaw;
+  return resolveHfToken({
+    fileToken: loadProviderConfig().hfToken,
+    headerToken: typeof headerToken === "string" ? headerToken : undefined,
+    envToken: process.env.HF_TOKEN,
+  });
+}
+
+function hfHeaders(targetUrl: string, req?: Request): Record<string, string> {
   const headers: Record<string, string> = { Accept: "application/json" };
   try {
     const u = new URL(targetUrl);
-    const token = (process.env.HF_TOKEN || "").trim();
+    const token = getEffectiveHfToken(req);
     if (token && (u.hostname === "huggingface.co" || u.hostname === "router.huggingface.co")) {
       headers.Authorization = `Bearer ${token}`;
     }
@@ -4645,6 +4657,95 @@ function hfHeaders(targetUrl: string): Record<string, string> {
   }
   return headers;
 }
+
+app.get("/api/settings/providers", (_req: Request, res: Response) => {
+  const p = loadProviderConfig();
+  const token = getEffectiveHfToken();
+  const groq = getRuntimeConfig().groqApiKey;
+  res.json({
+    ok: true,
+    activeProvider: p.activeProvider ?? (groq ? "groq" : ""),
+    hasHfToken: token.length > 0,
+    hfTokenPreview: token.length > 8 ? `${token.slice(0, 4)}...${token.slice(-4)}` : token.length > 0 ? "****" : "",
+    hasGroqKey: groq.length > 0,
+  });
+});
+
+app.post(
+  "/api/settings/providers",
+  express.json({ limit: "32kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as {
+      hfToken?: string;
+      clearHfToken?: boolean;
+      groqApiKey?: string;
+      activeProvider?: string;
+    };
+    const patch: Partial<ProviderConfigFile> = {};
+    if (body.clearHfToken) {
+      patch.hfToken = "";
+    } else if (typeof body.hfToken === "string" && body.hfToken.trim()) {
+      patch.hfToken = body.hfToken.trim().slice(0, 300);
+    }
+    if (typeof body.groqApiKey === "string" && body.groqApiKey.trim()) {
+      patch.groqApiKey = body.groqApiKey.trim().slice(0, 300);
+    }
+    if (typeof body.activeProvider === "string" && body.activeProvider.trim()) {
+      patch.activeProvider = body.activeProvider.trim().slice(0, 40);
+    }
+    saveProviderConfig(patch);
+    const token = getEffectiveHfToken(req);
+    res.json({
+      ok: true,
+      hasHfToken: token.length > 0,
+      hfTokenPreview: token.length > 8 ? `${token.slice(0, 4)}...${token.slice(-4)}` : token.length > 0 ? "****" : "",
+    });
+  },
+);
+
+app.post(
+  "/api/hf/test-token",
+  express.json({ limit: "32kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { hfToken?: string; save?: boolean };
+    const candidate = (body.hfToken ?? "").trim() || getEffectiveHfToken(req);
+    if (!candidate) {
+      res.status(400).json({ ok: false, error: "Enter your Hugging Face token (hf_...) first." });
+      return;
+    }
+    try {
+      const resp = await fetch("https://huggingface.co/api/whoami-v2", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${candidate}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!resp.ok) {
+        let msg = `Invalid token (HTTP ${resp.status})`;
+        try {
+          const j = (await resp.json()) as { error?: string };
+          if (j?.error) msg = j.error;
+        } catch {
+          // ignore
+        }
+        res.status(resp.status).json({ ok: false, error: msg });
+        return;
+      }
+      const data = (await resp.json()) as { name?: string; fullname?: string };
+      if (body.save) {
+        saveProviderConfig({ hfToken: candidate });
+      }
+      res.json({
+        ok: true,
+        username: data.name || data.fullname || "huggingface-user",
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Could not reach Hugging Face API",
+      });
+    }
+  },
+);
 
 app.get("/api/hardware/live", async (_req: Request, res: Response) => {
   const hw = await detectLiveHardware();
@@ -4713,7 +4814,7 @@ app.get("/api/hf/search", async (req: Request, res: Response) => {
     }
 
     const url = `https://huggingface.co/api/models?${params.toString()}`;
-    const resp = await fetch(url, { headers: hfHeaders(url), signal: AbortSignal.timeout(12000) });
+    const resp = await fetch(url, { headers: hfHeaders(url, req), signal: AbortSignal.timeout(12000) });
     if (!resp.ok) {
       res.status(resp.status).json({ error: `Hugging Face API HTTP ${resp.status}` });
       return;
@@ -4746,8 +4847,8 @@ app.get("/api/hf/inspect", async (req: Request, res: Response) => {
     const treeUrl = `https://huggingface.co/api/models/${encodedRepo}/tree/main?recursive=true`;
     const metaUrl = `https://huggingface.co/api/models/${encodedRepo}`;
     const [treeResp, metaResp] = await Promise.all([
-      fetch(treeUrl, { headers: hfHeaders(treeUrl), signal: AbortSignal.timeout(12000) }),
-      fetch(metaUrl, { headers: hfHeaders(metaUrl), signal: AbortSignal.timeout(10000) }),
+      fetch(treeUrl, { headers: hfHeaders(treeUrl, req), signal: AbortSignal.timeout(12000) }),
+      fetch(metaUrl, { headers: hfHeaders(metaUrl, req), signal: AbortSignal.timeout(10000) }),
     ]);
     if (!treeResp.ok) {
       res.status(treeResp.status).json({ error: `HF inspect HTTP ${treeResp.status}` });
@@ -4995,22 +5096,67 @@ app.post("/api/hf/ollama-pull", express.json(), async (req: Request, res: Respon
 });
 
 app.post("/api/hf/cloud-run", express.json({ limit: "512kb" }), async (req: Request, res: Response) => {
-  const body = (req.body ?? {}) as { model?: string; prompt?: string; policy?: "fastest" | "cheapest" };
-  const token = (process.env.HF_TOKEN || "").trim();
+  const body = (req.body ?? {}) as {
+    model?: string;
+    prompt?: string;
+    policy?: "fastest" | "cheapest";
+    isGgufOnly?: boolean;
+    baseModelHint?: string;
+  };
+  const token = getEffectiveHfToken(req);
   if (!token) {
     res.status(503).json({
-      error: "HF_TOKEN is not configured. Add your Hugging Face token in Settings & Vault or .env.",
+      error: "HF_TOKEN is not configured. Add your Hugging Face token in Settings & Vault.",
       code: "missing_hf_token",
     });
     return;
   }
-  const model = (body.model || "").trim();
+  const rawModel = (body.model || "").trim();
   const prompt = (body.prompt || "").trim();
-  if (!model || !prompt) {
+  if (!rawModel || !prompt) {
     res.status(400).json({ error: "Missing model or prompt." });
     return;
   }
-  const routedModel = body.policy ? `${model}:${body.policy}` : `${model}:fastest`;
+
+  let targetModel = rawModel;
+  let resolvedFrom: string | null = null;
+  const looksGguf = Boolean(body.isGgufOnly) || /[-_]gguf$/i.test(rawModel);
+
+  if (looksGguf) {
+    let cardData: { base_model?: string | string[] } | undefined = body.baseModelHint
+      ? { base_model: body.baseModelHint }
+      : undefined;
+    if (!cardData) {
+      try {
+        const encodedRepo = rawModel.split("/").map(encodeURIComponent).join("/");
+        const metaUrl = `https://huggingface.co/api/models/${encodedRepo}?expand[]=cardData`;
+        const metaResp = await fetch(metaUrl, {
+          headers: hfHeaders(metaUrl, req),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (metaResp.ok) {
+          const metaJson = (await metaResp.json()) as {
+            cardData?: { base_model?: string | string[] };
+          };
+          cardData = metaJson.cardData;
+        }
+      } catch {
+        // ignore metadata lookup errors
+      }
+    }
+    const resolved = resolveCloudModelId(rawModel, cardData, true);
+    if (resolved.isGgufOnlyWithoutBase) {
+      res.status(400).json({
+        error: `${rawModel} is a local-only GGUF quantization repo and has no Hugging Face Cloud Inference endpoint. Click "Inspect & Fit" to download it locally, or search for the official base Safetensors/Instruct repo.`,
+        code: "gguf_local_only",
+      });
+      return;
+    }
+    targetModel = resolved.targetModel;
+    resolvedFrom = resolved.resolvedFrom;
+  }
+
+  const routedModel = body.policy ? `${targetModel}:${body.policy}` : `${targetModel}:fastest`;
   try {
     const resp = await fetch("https://router.huggingface.co/v1/chat/completions", {
       method: "POST",
@@ -5034,6 +5180,8 @@ app.post("/api/hf/cloud-run", express.json({ limit: "512kb" }), async (req: Requ
     res.json({
       ok: true,
       model: routedModel,
+      resolvedFrom,
+      activeModel: targetModel,
       reply: json.choices?.[0]?.message?.content?.trim() ?? "",
     });
   } catch (err) {

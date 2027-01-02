@@ -32,6 +32,16 @@ export const SettingsVaultPage: React.FC = () => {
   const [groqModel, setGroqModel] = useState(GROQ_DEFAULT_FAST_MODEL);
   const [groqTesting, setGroqTesting] = useState(false);
   const [groqStatus, setGroqStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [hfTokenInput, setHfTokenInput] = useState(() => {
+    try {
+      return window.localStorage.getItem("aether_hf_token_v1") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [hfTokenSavedPreview, setHfTokenSavedPreview] = useState("");
+  const [hfTesting, setHfTesting] = useState(false);
+  const [hfStatus, setHfStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     void fetch("/api/gateway/status")
@@ -44,6 +54,14 @@ export const SettingsVaultPage: React.FC = () => {
             enabled: Boolean((d as { enabled?: boolean }).enabled),
             port: Number((d as { port?: number }).port || prev.port),
           }));
+        }
+      })
+      .catch(() => {});
+    void fetch("/api/settings/providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && (d as { hasHfToken?: boolean; hfTokenPreview?: string }).hasHfToken) {
+          setHfTokenSavedPreview((d as { hfTokenPreview?: string }).hfTokenPreview || "saved");
         }
       })
       .catch(() => {});
@@ -113,6 +131,72 @@ export const SettingsVaultPage: React.FC = () => {
       });
     } finally {
       setGroqTesting(false);
+    }
+  };
+
+  const handleSaveHfToken = async () => {
+    const clean = hfTokenInput.trim();
+    if (!clean) {
+      toast.error("Enter a Hugging Face token (hf_...) first");
+      return;
+    }
+    try {
+      window.localStorage.setItem("aether_hf_token_v1", clean);
+    } catch {
+      // ignore
+    }
+    try {
+      const resp = await fetch("/api/settings/providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hfToken: clean }),
+      });
+      const d = (await resp.json()) as { ok?: boolean; hfTokenPreview?: string };
+      if (resp.ok && d.ok) {
+        setHfTokenSavedPreview(d.hfTokenPreview || "saved");
+        setHfStatus({ ok: true, text: "Saved locally (provider_config.json + localStorage)" });
+        toast.success("HF_TOKEN saved locally");
+      }
+    } catch {
+      toast.success("HF_TOKEN saved to localStorage");
+    }
+  };
+
+  const handleTestHfToken = async () => {
+    setHfTesting(true);
+    setHfStatus(null);
+    const clean = hfTokenInput.trim();
+    if (clean) {
+      try {
+        window.localStorage.setItem("aether_hf_token_v1", clean);
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      const resp = await fetch("/api/hf/test-token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(clean ? { "x-hf-token": clean } : {}),
+        },
+        body: JSON.stringify({ hfToken: clean, save: true }),
+      });
+      const d = (await resp.json()) as { ok?: boolean; username?: string; error?: string };
+      if (!resp.ok || !d.ok) {
+        setHfStatus({ ok: false, text: d.error || `Invalid token (HTTP ${resp.status})` });
+      } else {
+        setHfStatus({ ok: true, text: `Connected as ${d.username}` });
+        setHfTokenSavedPreview(clean ? `${clean.slice(0, 4)}...${clean.slice(-4)}` : hfTokenSavedPreview || "saved");
+        toast.success(`Hugging Face connected as ${d.username}`);
+      }
+    } catch (err) {
+      setHfStatus({
+        ok: false,
+        text: err instanceof Error ? err.message : "Failed to reach Hugging Face.",
+      });
+    } finally {
+      setHfTesting(false);
     }
   };
 
@@ -302,6 +386,74 @@ export const SettingsVaultPage: React.FC = () => {
                 className="cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-medium text-on-primary disabled:opacity-50"
               >
                 {groqTesting ? "Testing..." : "Test Groq Connection"}
+              </button>
+            </div>
+          </div>
+
+          <div className="spatial-glass rounded-2xl p-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <KeyRound className="h-4 w-4 text-accent" />
+                Hugging Face Token (<code>HF_TOKEN</code> · Cloud Inference &amp; Gated Models)
+                {hfTokenSavedPreview && (
+                  <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[10px] text-muted">
+                    Saved: {hfTokenSavedPreview}
+                  </span>
+                )}
+              </div>
+              {hfStatus && (
+                <span
+                  data-testid="hf-token-status"
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    hfStatus.ok
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-rose-500/15 text-rose-400"
+                  }`}
+                >
+                  {hfStatus.text}
+                </span>
+              )}
+            </div>
+            <p className="mb-3 text-xs text-muted">
+              Create a token at{" "}
+              <a
+                href="https://huggingface.co/settings/tokens"
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent underline"
+              >
+                huggingface.co/settings/tokens
+              </a>{" "}
+              and enable <strong>Make calls to Inference Providers</strong>. Saved strictly locally in gitignored <code>logs/provider_config.json</code> &amp; <code>localStorage</code>.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="password"
+                data-testid="hf-token-input"
+                value={hfTokenInput}
+                onChange={(e) => setHfTokenInput(e.target.value)}
+                placeholder={
+                  hfTokenSavedPreview
+                    ? "hf_... (leave blank to test saved token)"
+                    : "hf_... (Hugging Face access token)"
+                }
+                className="min-w-[240px] flex-1 rounded-xl border border-hairline bg-canvas px-3 py-2 text-xs text-ink"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSaveHfToken()}
+                className="cursor-pointer rounded-xl border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:border-accent/50"
+              >
+                Save HF Token
+              </button>
+              <button
+                type="button"
+                data-testid="hf-test-token-btn"
+                disabled={hfTesting}
+                onClick={() => void handleTestHfToken()}
+                className="cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-medium text-on-primary disabled:opacity-50"
+              >
+                {hfTesting ? "Testing..." : "Test HF Token"}
               </button>
             </div>
           </div>
