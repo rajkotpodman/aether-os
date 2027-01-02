@@ -94,6 +94,18 @@ jobs:
             "$vk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           }
 
+      - name: Setup ONNX Runtime 1.24.2 (ORT_LIB_PATH)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/microsoft/onnxruntime/releases/download/v1.24.2/onnxruntime-win-x64-1.24.2.zip" -OutFile "$env:TEMP\ort.zip"
+          Expand-Archive -Path "$env:TEMP\ort.zip" -DestinationPath "C:\ort-lib" -Force
+          $ortLib = "C:\ort-lib\onnxruntime-win-x64-1.24.2\lib"
+          if (Test-Path "C:\Windows\System32\DirectML.dll") {
+            Copy-Item "C:\Windows\System32\DirectML.dll" -Destination "$ortLib\DirectML.dll" -Force
+          }
+          "ORT_LIB_PATH=$ortLib" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ORT_PREFER_DYNAMIC_LINK=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Build Tauri Windows installers (NSIS & MSI)
         shell: pwsh
         working-directory: desktop-app
