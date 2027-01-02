@@ -8,6 +8,7 @@ import {
 import {
   buildLanguageLockDirective,
   DEFAULT_TRIGGER_PHRASES,
+  detectIndicOrCustomLocale,
   detectLanguageSwitch,
   getPairedTtsVoice,
   isHallucinatedOrSilentTranscript,
@@ -190,4 +191,23 @@ test("Deprecated Groq models auto-migrate to openai/gpt-oss-20b and Groq errors 
   const err401 = formatGroqErrorMessage(401, "Invalid API Key");
   assert.match(err401, /Groq API 401/);
   assert.match(err401, /Invalid or unauthorized API key/);
+});
+
+test("detectIndicOrCustomLocale bypasses Kokoro for Gujarati, Hindi, and custom locales", () => {
+  const gu = detectIndicOrCustomLocale("સુપ્રભાત!", "auto", []);
+  assert.equal(gu.skipKokoro, true);
+  assert.equal(gu.locale, "gu-IN");
+
+  const hi = detectIndicOrCustomLocale("नमस्ते!", "auto", []);
+  assert.equal(hi.skipKokoro, true);
+  assert.equal(hi.locale, "hi-IN");
+
+  const ta = detectIndicOrCustomLocale("Vanakkam", "e2e_ta", [
+    { id: "e2e_ta", locale: "ta-IN" },
+  ]);
+  assert.equal(ta.skipKokoro, true);
+  assert.equal(ta.locale, "ta-IN");
+
+  const en = detectIndicOrCustomLocale("Hello world", "en", []);
+  assert.equal(en.skipKokoro, false);
 });

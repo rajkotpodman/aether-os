@@ -17,6 +17,7 @@ import {
   matchOverAndOutTrigger,
   mergeStreamingTranscript,
   processOverAndOutChunk,
+  detectIndicOrCustomLocale,
   resolveEffectiveLanguage,
   saveLiveTalkPrefs,
   type LanguageLock,
@@ -692,7 +693,7 @@ export const AssistantPage: React.FC = () => {
   }, [messages, asking]);
 
   const speakWithBrowserFallback = useCallback(
-    (text: string, voiceId: string, reason?: string) => {
+    (text: string, voiceId: string, reason?: string, forcedLocale?: string | null) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         setTtsStatus("Voice playback is unavailable in this browser.");
         setIsSpeaking(false);
@@ -746,13 +747,18 @@ export const AssistantPage: React.FC = () => {
         );
       };
       const matchedVoice =
+        (forcedLocale
+          ? pickVoice(forcedLocale.split("-")[0].toLowerCase())
+          : undefined) ||
         customMatchedVoice ||
         (wantsHindi ? pickVoice("hi") : wantsGujarati ? pickVoice("gu") : undefined) ||
         pickVoice("en") ||
         availableVoices.find((v) => genderPattern.test(v.name));
       if (matchedVoice) {
         utter.voice = matchedVoice;
-        utter.lang = matchedVoice.lang;
+        utter.lang = forcedLocale || matchedVoice.lang;
+      } else if (forcedLocale) {
+        utter.lang = forcedLocale;
       } else if (wantsHindi) {
         utter.lang = "hi-IN";
       } else if (wantsGujarati) {
@@ -824,6 +830,22 @@ export const AssistantPage: React.FC = () => {
       );
 
       stopAudioPlayback();
+
+      const indicCheck = detectIndicOrCustomLocale(
+        text,
+        activeCustomLangId || liveTalkPrefs.languageLock,
+        customLanguages.map((c) => ({ id: c.id, locale: c.sttLocale })),
+      );
+      if (indicCheck.skipKokoro) {
+        await speakWithBrowserFallback(
+          text,
+          selectedVoice,
+          `${indicCheck.reason} — using matching browser voice (${indicCheck.locale})`,
+          indicCheck.locale,
+        );
+        return;
+      }
+
       setTtsStatus(`Synthesizing with ${selectedVoice}...`);
 
       // 1) Try local Kokoro via backend proxy (fails fast if offline)
@@ -2637,6 +2659,7 @@ export const AssistantPage: React.FC = () => {
                               const next = saveLiveTalkPrefs({ languageLock: "auto" });
                               setLiveTalkPrefs(next);
                             }
+                            window.dispatchEvent(new CustomEvent("aether:registry-updated"));
                           }
                         }}
                         className="cursor-pointer text-[11px] text-muted hover:text-rose-400"
@@ -2708,6 +2731,7 @@ export const AssistantPage: React.FC = () => {
                         setActiveCustomLangId(item.id);
                         setNewLangName("");
                         setAddingCustomLang(false);
+                        window.dispatchEvent(new CustomEvent("aether:registry-updated"));
                       }
                     }}
                     className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-primary"

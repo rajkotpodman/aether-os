@@ -60,6 +60,40 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
   );
   const [hw, setHw] = useState<HardwareProfile | null>(null);
   const [persona, setPersona] = useState<AgentPersona>(() => loadAgentPersona());
+  const [customLanguages, setCustomLanguages] = useState<
+    Array<{ id: string; name: string; locale: string }>
+  >([]);
+
+  useEffect(() => {
+    const loadLangs = async () => {
+      try {
+        const r = await fetch("/api/registry");
+        if (!r.ok) return;
+        const d = (await r.json()) as {
+          registry?: { customLanguages?: Array<{ id: string; name: string; locale: string }> };
+        };
+        const list = d.registry?.customLanguages ?? [];
+        setCustomLanguages(list);
+        const cur = loadLiveTalkPrefs().languageLock;
+        if (
+          cur !== "auto" &&
+          cur !== "en" &&
+          cur !== "hi" &&
+          cur !== "gu" &&
+          !list.some((l) => l.id === cur)
+        ) {
+          const reset = saveLiveTalkPrefs({ languageLock: "auto" });
+          setLangLock(reset.languageLock);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    void loadLangs();
+    const onRegUpdate = () => void loadLangs();
+    window.addEventListener("aether:registry-updated", onRegUpdate);
+    return () => window.removeEventListener("aether:registry-updated", onRegUpdate);
+  }, []);
 
   useEffect(() => {
     const onPersona = (ev: Event) => {
@@ -311,7 +345,8 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
       <div className="flex shrink-0 items-center gap-1.5">
         <select
           aria-label="Language Lock"
-          title="Persistent Language Lock (Auto / English / Hindi / Gujarati)"
+          data-testid="telemetry-language-lock"
+          title="Persistent Language Lock (Auto / English / Hindi / Gujarati / Custom)"
           value={langLock}
           onChange={(e) => {
             const next = saveLiveTalkPrefs({
@@ -325,6 +360,11 @@ export const TelemetryStrip: React.FC<TelemetryStripProps> = ({
           <option value="en">Lang: EN</option>
           <option value="hi">Lang: HI</option>
           <option value="gu">Lang: GU</option>
+          {customLanguages.map((cl) => (
+            <option key={cl.id} value={cl.id}>
+              Lang: {cl.name}
+            </option>
+          ))}
         </select>
 
         <button

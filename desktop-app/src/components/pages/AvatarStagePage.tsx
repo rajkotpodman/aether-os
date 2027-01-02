@@ -24,6 +24,7 @@ import {
 import { Page, PageHeader } from "@/components/ui/Page";
 import { Switch } from "@/components/ui/Switch";
 import { HologramOrb } from "@/components/HologramOrb";
+import { ChromaKeyAvatar } from "@/components/ChromaKeyAvatar";
 
 const POSITION_PRESETS: Array<{ id: AvatarPositionPreset; label: string }> = [
   { id: "top-left", label: "Top-Left" },
@@ -399,9 +400,23 @@ export const AvatarStagePage: React.FC = () => {
 
           {/* Chroma-Key Controls */}
           <div className="spatial-glass space-y-4 rounded-2xl p-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Chroma-Key Transparency
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+                Chroma-Key Transparency
+              </h2>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink select-none">
+                <input
+                  type="checkbox"
+                  data-testid="remove-green-screen-toggle"
+                  checked={prefs.keyMode !== "none"}
+                  onChange={(e) =>
+                    patchPrefs({ keyMode: e.target.checked ? "green" : "none" })
+                  }
+                  className="accent-accent"
+                />
+                <span>Remove Green Screen</span>
+              </label>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {(["green", "white", "none"] as ChromaKeyMode[]).map((mode) => (
@@ -481,13 +496,11 @@ export const AvatarStagePage: React.FC = () => {
                 <HologramOrb state={previewState} />
               ) : (
                 <div className="relative flex h-full w-full items-center justify-center">
-                  <video
+                  <ChromaKeyAvatar
                     key={`${prefs.avatarStyle}-${previewState === "speaking" ? "talking" : "idle"}`}
                     src={`/avatars/${prefs.avatarStyle === "male" ? "male" : "female"}_${previewState === "speaking" ? "talking" : "idle"}.mp4`}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
+                    keyMode={prefs.keyMode}
+                    threshold={prefs.threshold}
                     className="h-full w-full object-contain"
                   />
                 </div>

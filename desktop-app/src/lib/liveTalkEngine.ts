@@ -659,3 +659,25 @@ export function getPairedTtsVoice(lang: ResolvedLanguage): {
     speechLang: "en-US",
   };
 }
+
+export function detectIndicOrCustomLocale(
+  text: string,
+  languageLock: string,
+  customLanguages: Array<{ id: string; locale: string }> = [],
+): { skipKokoro: boolean; locale: string | null; reason: string } {
+  if (/[\u0A80-\u0AFF]/.test(text)) {
+    return { skipKokoro: true, locale: "gu-IN", reason: "Gujarati script detected" };
+  }
+  if (/[\u0900-\u097F]/.test(text)) {
+    return { skipKokoro: true, locale: "hi-IN", reason: "Hindi Devanagari detected" };
+  }
+  const custom = customLanguages.find((l) => l.id === languageLock);
+  if (custom && custom.locale) {
+    return {
+      skipKokoro: true,
+      locale: custom.locale,
+      reason: `Custom language locale (${custom.locale})`,
+    };
+  }
+  return { skipKokoro: false, locale: null, reason: "" };
+}

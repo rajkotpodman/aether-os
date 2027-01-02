@@ -14,6 +14,7 @@ import {
 import { PageStack } from "./PageStack";
 import { TelemetryStrip } from "./TelemetryStrip";
 import { CommandPalette } from "./CommandPalette";
+import { FloatingMiniAvatar } from "@/components/FloatingMiniAvatar";
 import { useSlotDataSync } from "./slotData";
 import { useSpeechUpdateRequests } from "./speechUpdate";
 import { useAutoSelectDownloadedModel } from "./useSttStatus";
@@ -692,6 +693,7 @@ export const MainShell: React.FC<{ initialNavigation?: NavigationState }> = ({
         </main>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <FloatingMiniAvatar />
       <SettingsDialog />
       <FeedbackHost />
       {/* After an update that retired the selected speech model. */}
