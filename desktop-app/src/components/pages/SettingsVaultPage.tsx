@@ -16,6 +16,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useModelSlots } from "@/components/shell/useModelSlots";
 import { useNavigation } from "@/components/shell/navigation";
 import { CustomAiProvidersCard } from "./CustomAiProvidersCard";
+import { CustomApiManagerCard } from "./models/CustomApiManagerCard";
 import { applyThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme";
 import { Page, PageHeader } from "@/components/ui/Page";
 
@@ -457,6 +458,8 @@ export const SettingsVaultPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          <CustomApiManagerCard />
 
           <div className="spatial-glass rounded-2xl p-5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

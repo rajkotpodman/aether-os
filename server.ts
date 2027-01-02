@@ -16,6 +16,18 @@ import {
 } from "./desktop-app/src/lib/groqModels.ts";
 import { resolveCloudModelId, resolveHfToken } from "./desktop-app/src/lib/hfUtils.ts";
 import {
+  AI_CATEGORIES,
+  activateProfileInStore,
+  buildProviderEndpoint,
+  buildProviderHeaders,
+  deleteProfileFromStore,
+  maskProviderProfile,
+  upsertProfileInStore,
+  type AiCategoryId,
+  type CustomProviderProfile,
+  type CustomProvidersStore,
+} from "./desktop-app/src/lib/customProviders.ts";
+import {
   classifyToolRisk,
   isApprovalUtterance,
   isProtectedSystemPath,
@@ -173,7 +185,32 @@ interface ProviderConfigFile {
   groqModel?: string;
   groqSttModel?: string;
   hfToken?: string;
+  customProviders?: CustomProvidersStore;
   updatedAt?: string;
+}
+
+function loadCustomProvidersStore(): CustomProvidersStore {
+  const p = loadProviderConfig();
+  const cp = p.customProviders;
+  if (cp && Array.isArray(cp.profiles)) {
+    return {
+      profiles: cp.profiles,
+      activeByCategory: cp.activeByCategory ?? {},
+    };
+  }
+  return { profiles: [], activeByCategory: {} };
+}
+
+function saveCustomProvidersStore(store: CustomProvidersStore): CustomProvidersStore {
+  saveProviderConfig({ customProviders: store });
+  return store;
+}
+
+function getActiveCustomProfile(category: AiCategoryId): CustomProviderProfile | null {
+  const store = loadCustomProvidersStore();
+  const activeId = store.activeByCategory[category];
+  if (!activeId) return null;
+  return store.profiles.find((p) => p.id === activeId) ?? null;
 }
 
 function loadProviderConfig(): ProviderConfigFile {
@@ -2223,6 +2260,33 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
     }
 
     if (name === "generate_image" || name === "generate_video") {
+      const cat: AiCategoryId = name === "generate_image" ? "image_gen" : "video_gen";
+      const customProf = getActiveCustomProfile(cat);
+      if (customProf && customProf.baseUrl) {
+        const endpoint = buildProviderEndpoint(customProf, name === "generate_image" ? "image" : "video");
+        const headers = buildProviderHeaders(customProf);
+        const payload =
+          customProf.protocol === "fal"
+            ? { prompt: String(args.prompt ?? "") }
+            : customProf.protocol === "replicate"
+              ? { version: customProf.modelId, input: { prompt: String(args.prompt ?? "") } }
+              : { model: customProf.modelId, prompt: String(args.prompt ?? ""), n: 1 };
+        try {
+          const r = await fetch(endpoint, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(25000),
+          });
+          const rawTxt = await r.text().catch(() => "");
+          if (!r.ok) {
+            return JSON.stringify({ error: redactSecrets(`Custom ${cat} (${customProf.name}) HTTP ${r.status}: ${rawTxt.slice(0, 240)}`) });
+          }
+          return JSON.stringify({ status: "completed", provider: customProf.name, model: customProf.modelId, response: rawTxt.slice(0, 600) });
+        } catch (err) {
+          return JSON.stringify({ error: redactSecrets(err instanceof Error ? err.message : "Custom generation failed") });
+        }
+      }
       await vramHandoffToHeavyWorker();
       const comfyUrl = process.env.COMFYUI_URL || "http://127.0.0.1:8188";
       try {
@@ -2232,12 +2296,28 @@ async function executePcTool(name: string, args: Record<string, unknown>): Promi
         }
         return JSON.stringify({ status: "queued", worker: comfyUrl, action: name, prompt: args.prompt });
       } catch {
-        return JSON.stringify({ status: "sidecar_unavailable", message: `Local ComfyUI (${comfyUrl}) is not running. Start ComfyUI or configure COMFYUI_URL.` });
+        return JSON.stringify({ status: "sidecar_unavailable", message: `Local ComfyUI (${comfyUrl}) is not running. Start ComfyUI or configure a Custom ${cat} API in Model Hub.` });
       }
     }
     if (name === "analyze_document" || name === "analyze_tabular") {
+      const cat: AiCategoryId = name === "analyze_document" ? "vision" : "tabular_robotics";
+      const customProf = getActiveCustomProfile(cat);
       const target = resolvePcPath(String(args.path ?? ""));
       if (isBlockedPcPath(target)) return JSON.stringify({ error: "Access to system/secret path is blocked." });
+      if (customProf && customProf.baseUrl) {
+        const endpoint = buildProviderEndpoint(customProf, name === "analyze_document" ? "vision" : "tabular");
+        const headers = buildProviderHeaders(customProf);
+        return JSON.stringify({
+          status: "ready",
+          tool: name,
+          provider: customProf.name,
+          model: customProf.modelId,
+          endpoint,
+          hasAuth: Boolean(headers.Authorization || headers["x-api-key"]),
+          path: target,
+          question: args.question,
+        });
+      }
       return JSON.stringify({ status: "ready", tool: name, path: target, question: args.question });
     }
     if (name === "list_directory") {
@@ -2940,6 +3020,7 @@ app.post(
       return;
     }
 
+    const activeProfileAssistant = getActiveCustomProfile("assistant");
     const customAi = loadCustomAiConfig();
     const customChatReady = customAi.chat.enabled && customAi.chat.baseUrl.length > 0 && customAi.chat.model.length > 0;
     const reqProvider = typeof body.provider === "string" ? body.provider.trim() : "";
@@ -2951,10 +3032,10 @@ app.post(
       ((reqProvider === "groq" || reqBaseUrl.includes("api.groq.com") || reqApiKey.startsWith("gsk_")) ? reqApiKey : "");
     const reqFallbackReady = Boolean(reqBaseUrl && reqModel && (reqApiKey || reqBaseUrl.includes("127.0.0.1") || reqBaseUrl.includes("localhost")));
 
-    if (!effectiveGroqKey && !customChatReady && !reqFallbackReady) {
+    if (!effectiveGroqKey && !customChatReady && !reqFallbackReady && !activeProfileAssistant) {
       res.status(503).json({
         error:
-          "Missing API Key: Neither GROQ_API_KEY nor a Custom Chat AI provider is configured. Enter your Groq API key (gsk_...) in Settings & Vault.",
+          "Missing API Key: Neither GROQ_API_KEY nor a Custom Chat AI provider is configured. Enter your Groq API key (gsk_...) or activate a Custom API profile in Settings & Vault.",
         code: "missing_api_key",
       });
       return;
@@ -3032,7 +3113,15 @@ RULES:
       isFallback: boolean;
     };
     const candidates: ChatCandidate[] = [];
-    if (customChatReady) {
+    if (activeProfileAssistant && activeProfileAssistant.baseUrl && activeProfileAssistant.modelId) {
+      candidates.push({
+        label: activeProfileAssistant.name || "Custom API",
+        endpoint: buildProviderEndpoint(activeProfileAssistant, "chat"),
+        apiKey: activeProfileAssistant.apiKey || "",
+        model: activeProfileAssistant.modelId,
+        isFallback: false,
+      });
+    } else if (customChatReady) {
       const isGroqCustom = customAi.chat.preset === "groq" || customAi.chat.baseUrl.includes("api.groq.com");
       const safeModel = isGroqCustom
         ? migrateDeprecatedGroqModel(customAi.chat.model, GROQ_DEFAULT_FAST_MODEL).model
@@ -3437,8 +3526,11 @@ app.post(
   }),
   async (req: Request, res: Response) => {
     const cfg = getRuntimeConfig();
+    const activeCustomStt = getActiveCustomProfile("stt");
     const customAi = loadCustomAiConfig();
-    const useCustomStt = customAi.stt.enabled && customAi.stt.baseUrl.length > 0;
+    const useCustomStt =
+      Boolean(activeCustomStt && activeCustomStt.baseUrl) ||
+      (customAi.stt.enabled && customAi.stt.baseUrl.length > 0);
 
     if (!cfg.groqApiKey && !useCustomStt) {
       res.status(503).json({
@@ -3470,13 +3562,17 @@ app.post(
       : "audio/webm";
     const ext = extensionForMime(safeMime);
 
-    const sttEndpoint = useCustomStt
-      ? `${normalizeV1Base(customAi.stt.baseUrl)}/audio/transcriptions`
-      : "https://api.groq.com/openai/v1/audio/transcriptions";
-    const sttModels = useCustomStt
-      ? [customAi.stt.model || GROQ_DEFAULT_STT_MODEL]
-      : [GROQ_DEFAULT_STT_MODEL, "whisper-large-v3"];
-    const sttApiKey = useCustomStt ? customAi.stt.apiKey : cfg.groqApiKey;
+    const sttEndpoint = activeCustomStt?.baseUrl
+      ? buildProviderEndpoint(activeCustomStt, "stt")
+      : useCustomStt
+        ? `${normalizeV1Base(customAi.stt.baseUrl)}/audio/transcriptions`
+        : "https://api.groq.com/openai/v1/audio/transcriptions";
+    const sttModels = activeCustomStt?.modelId
+      ? [activeCustomStt.modelId]
+      : useCustomStt
+        ? [customAi.stt.model || GROQ_DEFAULT_STT_MODEL]
+        : [GROQ_DEFAULT_STT_MODEL, "whisper-large-v3"];
+    const sttApiKey = activeCustomStt?.apiKey ?? (useCustomStt ? customAi.stt.apiKey : cfg.groqApiKey);
     const activeWakeWord = loadVoicePrefs().wakeWordModel || "jignesh";
     const customPromptBias =
       typeof req.query.prompt === "string" && req.query.prompt.trim()
@@ -3577,12 +3673,19 @@ app.post(
       res.status(400).json({ error: "No text provided to clean up." });
       return;
     }
+    const activeCustomCleanup = getActiveCustomProfile("cleanup");
     const stage =
-      customAi.cleanup.enabled && customAi.cleanup.baseUrl && customAi.cleanup.model
-        ? customAi.cleanup
-        : customAi.chat.enabled && customAi.chat.baseUrl && customAi.chat.model
-          ? customAi.chat
-          : null;
+      activeCustomCleanup && activeCustomCleanup.baseUrl && activeCustomCleanup.modelId
+        ? {
+            baseUrl: activeCustomCleanup.baseUrl,
+            apiKey: activeCustomCleanup.apiKey || "",
+            model: activeCustomCleanup.modelId,
+          }
+        : customAi.cleanup.enabled && customAi.cleanup.baseUrl && customAi.cleanup.model
+          ? customAi.cleanup
+          : customAi.chat.enabled && customAi.chat.baseUrl && customAi.chat.model
+            ? customAi.chat
+            : null;
     const endpoint = stage
       ? stage.baseUrl.includes("anthropic.com")
         ? `${normalizeV1Base(stage.baseUrl)}/messages`
@@ -5188,6 +5291,241 @@ app.post("/api/hf/cloud-run", express.json({ limit: "512kb" }), async (req: Requ
     res.status(502).json({ error: err instanceof Error ? err.message : "HF Cloud Router failed" });
   }
 });
+
+// ============================================================================
+// Universal 8-Category Custom Online / Local Provider Manager
+// ============================================================================
+
+app.get("/api/providers/custom", (_req: Request, res: Response) => {
+  const store = loadCustomProvidersStore();
+  res.json({
+    ok: true,
+    categories: AI_CATEGORIES,
+    profiles: store.profiles.map(maskProviderProfile),
+    activeByCategory: store.activeByCategory,
+  });
+});
+
+app.post(
+  "/api/providers/custom",
+  express.json({ limit: "64kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Partial<CustomProviderProfile>;
+    if (!body.name?.trim() || !body.baseUrl?.trim()) {
+      res.status(400).json({ error: "Profile Name and Base URL are required." });
+      return;
+    }
+    const store = loadCustomProvidersStore();
+    const { store: nextStore, saved } = upsertProfileInStore(store, {
+      ...body,
+      name: body.name.trim(),
+      baseUrl: body.baseUrl.trim(),
+    });
+    saveCustomProvidersStore(nextStore);
+    res.json({
+      ok: true,
+      profile: maskProviderProfile(saved),
+      activeByCategory: nextStore.activeByCategory,
+    });
+  },
+);
+
+app.delete("/api/providers/custom/:id", (req: Request, res: Response) => {
+  const id = String(req.params.id ?? "").trim();
+  if (!id) {
+    res.status(400).json({ error: "Missing profile id." });
+    return;
+  }
+  const store = loadCustomProvidersStore();
+  const nextStore = deleteProfileFromStore(store, id);
+  saveCustomProvidersStore(nextStore);
+  res.json({ ok: true, activeByCategory: nextStore.activeByCategory });
+});
+
+app.post(
+  "/api/providers/custom/activate",
+  express.json({ limit: "16kb" }),
+  (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { category?: AiCategoryId; profileId?: string | null };
+    if (!body.category || !AI_CATEGORIES.some((c) => c.id === body.category)) {
+      res.status(400).json({ error: "Invalid AI category." });
+      return;
+    }
+    const store = loadCustomProvidersStore();
+    const nextStore = activateProfileInStore(store, body.category, body.profileId ?? null);
+    saveCustomProvidersStore(nextStore);
+    res.json({ ok: true, activeByCategory: nextStore.activeByCategory });
+  },
+);
+
+app.post(
+  "/api/providers/custom/fetch-models",
+  express.json({ limit: "32kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Partial<CustomProviderProfile> & { profileId?: string };
+    const store = loadCustomProvidersStore();
+    const existing = body.profileId ? store.profiles.find((p) => p.id === body.profileId) : undefined;
+    const baseUrl = (body.baseUrl ?? existing?.baseUrl ?? "").trim();
+    const apiKey = (body.apiKey ?? "").trim() || existing?.apiKey || "";
+    const protocol = body.protocol ?? existing?.protocol ?? "openai_compatible";
+    if (!baseUrl) {
+      res.status(400).json({ error: "Enter a Base URL first." });
+      return;
+    }
+    const endpoint = buildProviderEndpoint(
+      {
+        protocol,
+        baseUrl,
+        modelId: body.modelId ?? existing?.modelId ?? "",
+        customEndpointPath: body.customEndpointPath,
+      },
+      "models",
+    );
+    const headers = buildProviderHeaders({
+      protocol,
+      apiKey,
+      authHeaderStyle: body.authHeaderStyle ?? existing?.authHeaderStyle ?? "bearer",
+      authHeaderName: body.authHeaderName ?? existing?.authHeaderName,
+      authHeaderPrefix: body.authHeaderPrefix ?? existing?.authHeaderPrefix,
+      extraHeaders: body.extraHeaders ?? existing?.extraHeaders,
+    });
+    try {
+      const resp = await fetch(endpoint, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => "");
+        res.status(resp.status).json({
+          error: redactSecrets(`HTTP ${resp.status} from ${endpoint}: ${txt.slice(0, 200)}`),
+        });
+        return;
+      }
+      const data = (await resp.json()) as {
+        data?: Array<{ id?: string }>;
+        models?: Array<{ id?: string; name?: string }>;
+        results?: Array<{ owner?: string; name?: string }>;
+      };
+      const ids = Array.from(
+        new Set(
+          [
+            ...(data.data ?? []).map((m) => m.id ?? ""),
+            ...(data.models ?? []).map((m) => m.id ?? m.name ?? ""),
+            ...(data.results ?? []).map((m) => (m.owner && m.name ? `${m.owner}/${m.name}` : m.name ?? "")),
+          ].filter(Boolean),
+        ),
+      );
+      res.json({ ok: true, models: ids });
+    } catch (err) {
+      res.status(502).json({
+        error: redactSecrets(err instanceof Error ? err.message : "Failed to fetch models"),
+      });
+    }
+  },
+);
+
+app.post(
+  "/api/providers/custom/test",
+  express.json({ limit: "32kb" }),
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Partial<CustomProviderProfile> & { profileId?: string };
+    const store = loadCustomProvidersStore();
+    const existing = body.profileId ? store.profiles.find((p) => p.id === body.profileId) : undefined;
+    const baseUrl = (body.baseUrl ?? existing?.baseUrl ?? "").trim();
+    const apiKey = (body.apiKey ?? "").trim() || existing?.apiKey || "";
+    const protocol = body.protocol ?? existing?.protocol ?? "openai_compatible";
+    const modelId = (body.modelId ?? existing?.modelId ?? "").trim();
+    if (!baseUrl) {
+      res.status(400).json({ ok: false, error: "Enter a Base URL first." });
+      return;
+    }
+
+    const headers = buildProviderHeaders({
+      protocol,
+      apiKey,
+      authHeaderStyle: body.authHeaderStyle ?? existing?.authHeaderStyle ?? "bearer",
+      authHeaderName: body.authHeaderName ?? existing?.authHeaderName,
+      authHeaderPrefix: body.authHeaderPrefix ?? existing?.authHeaderPrefix,
+      extraHeaders: body.extraHeaders ?? existing?.extraHeaders,
+    });
+
+    const started = Date.now();
+    try {
+      if (protocol === "anthropic") {
+        const ep = buildProviderEndpoint({ protocol, baseUrl, modelId }, "chat");
+        const resp = await fetch(ep, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            model: modelId || "claude-sonnet-4-20250514",
+            max_tokens: 8,
+            messages: [{ role: "user", content: "ping" }],
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        const latencyMs = Date.now() - started;
+        if (!resp.ok) {
+          const txt = await resp.text().catch(() => "");
+          res.status(resp.status).json({
+            ok: false,
+            status: resp.status,
+            latencyMs,
+            message: redactSecrets(`Anthropic HTTP ${resp.status}: ${txt.slice(0, 180)}`),
+          });
+          return;
+        }
+        res.json({ ok: true, status: resp.status, latencyMs, message: `Anthropic connected (${latencyMs}ms)` });
+        return;
+      }
+
+      if (protocol === "fal") {
+        const ep = buildProviderEndpoint({ protocol, baseUrl, modelId: modelId || "fal-ai/flux/schnell" }, "image");
+        res.json({
+          ok: Boolean(apiKey),
+          status: apiKey ? 200 : 401,
+          latencyMs: Date.now() - started,
+          message: apiKey ? `fal.ai Key header ready for ${ep}` : "Missing fal.ai API Key",
+        });
+        return;
+      }
+
+      const modelsUrl = buildProviderEndpoint({ protocol, baseUrl, modelId }, "models");
+      const resp = await fetch(modelsUrl, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(10000),
+      });
+      const latencyMs = Date.now() - started;
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => "");
+        res.status(resp.status).json({
+          ok: false,
+          status: resp.status,
+          latencyMs,
+          message: redactSecrets(`HTTP ${resp.status}: ${txt.slice(0, 180)}`),
+        });
+        return;
+      }
+      const j = (await resp.json().catch(() => ({}))) as { data?: unknown[]; results?: unknown[] };
+      const modelsCount = Array.isArray(j.data) ? j.data.length : Array.isArray(j.results) ? j.results.length : 0;
+      res.json({
+        ok: true,
+        status: resp.status,
+        latencyMs,
+        modelsCount,
+        message: `Connected (${latencyMs}ms · ${modelsCount} models)`,
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        status: 502,
+        latencyMs: Date.now() - started,
+        message: redactSecrets(err instanceof Error ? err.message : "Connection test failed"),
+      });
+    }
+  },
+);
 
 // ============================================================================
 // Step 5: Safety Gate, Time Machine Undo, Managed Processes, UIPI & MCP Hub

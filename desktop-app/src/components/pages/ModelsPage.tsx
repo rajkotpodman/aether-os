@@ -5,13 +5,14 @@ import { Tabs } from "@/components/ui/Tabs";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { Freeze } from "@/components/shell/Freeze";
 import {
-  MODEL_SLOTS,
   useNavigation,
   type ModelSlot,
 } from "@/components/shell/navigation";
 import { useModelSlots } from "@/components/shell/useModelSlots";
+import { AI_CATEGORIES, type AiCategoryId } from "@/lib/customProviders";
 import { MODEL_TABS } from "./models/ModelTabs";
 import { HuggingFaceStore } from "./models/HuggingFaceStore";
+import { CustomApiManagerCard } from "./models/CustomApiManagerCard";
 import { USED_BY_KEYS } from "./models/usedBy";
 import { RetiredSelectionPrompt } from "@/components/settings/models/RetiredSelectionPrompt";
 
@@ -29,37 +30,47 @@ const UsedByTip: React.FC<{ slot: ModelSlot }> = ({ slot }) => {
   );
 };
 
-/**
- * Models: one tab per job — speech to text, AI cleanup, assistant, voice.
- *
- * Tabs keep every job one click from the others, and arriving here from
- * another page (Home's model list, AI cleanup's picker) leaves a real Back
- * link to that page in the header. Adding a model file lives with the lists it
- * adds to, not in the header of every tab (it meant nothing on Voice).
- *
- * Tabs stay mounted once opened (frozen while hidden) so flipping between them
- * does not refetch hardware info or rebuild a model list.
- */
+function toLegacyModelSlot(cat: AiCategoryId): ModelSlot | null {
+  if (cat === "stt" || cat === "cleanup" || cat === "assistant") return cat;
+  if (cat === "tts") return "voice";
+  return null;
+}
+
 export const ModelsPage: React.FC = () => {
   const { t } = useTranslation();
   const { modelSlot, setModelTab } = useNavigation();
   const slots = useModelSlots();
-  const tab: ModelSlot = modelSlot ?? "stt";
-  const [visited, setVisited] = useState<ModelSlot[]>([tab]);
-  const [hubView, setHubView] = useState<"hf" | "slots">("hf");
+  const initialCat: AiCategoryId =
+    modelSlot === "voice" ? "tts" : (modelSlot ?? "stt");
+  const [activeCat, setActiveCat] = useState<AiCategoryId>(initialCat);
+  const [visited, setVisited] = useState<AiCategoryId[]>([initialCat]);
+  const [hubView, setHubView] = useState<"hf" | "custom" | "slots">("hf");
   const topRef = useRef<HTMLDivElement>(null);
-  if (!visited.includes(tab)) setVisited([...visited, tab]);
 
-  // A tab switch starts the new tab at its top, not mid-way down the last one.
-  const previousTab = useRef(tab);
   useEffect(() => {
-    if (previousTab.current === tab) return;
-    previousTab.current = tab;
+    if (modelSlot) {
+      const mapped: AiCategoryId = modelSlot === "voice" ? "tts" : modelSlot;
+      setActiveCat(mapped);
+    }
+  }, [modelSlot]);
+
+  if (!visited.includes(activeCat)) setVisited([...visited, activeCat]);
+
+  const previousTab = useRef(activeCat);
+  useEffect(() => {
+    if (previousTab.current === activeCat) return;
+    previousTab.current = activeCat;
     const layer = topRef.current?.closest("[data-page]");
     if (layer && layer.scrollTop > (topRef.current?.offsetTop ?? 0)) {
       layer.scrollTo({ top: 0 });
     }
-  }, [tab]);
+  }, [activeCat]);
+
+  const handleSelectCategory = (cat: AiCategoryId) => {
+    setActiveCat(cat);
+    const legacy = toLegacyModelSlot(cat);
+    if (legacy) setModelTab(legacy);
+  };
 
   return (
     <Page>
@@ -68,7 +79,7 @@ export const ModelsPage: React.FC = () => {
         title="Model Hub"
         description={t("modelsHub.privacyNote")}
         actions={
-          <div className="flex items-center gap-1 rounded-xl border border-hairline bg-surface-muted p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-hairline bg-surface-muted p-1">
             <button
               type="button"
               onClick={() => setHubView("hf")}
@@ -82,6 +93,17 @@ export const ModelsPage: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setHubView("custom")}
+              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                hubView === "custom"
+                  ? "bg-surface text-ink shadow-sm"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              Custom Online APIs
+            </button>
+            <button
+              type="button"
               onClick={() => setHubView("slots")}
               className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 hubView === "slots"
@@ -89,7 +111,7 @@ export const ModelsPage: React.FC = () => {
                   : "text-muted hover:text-ink"
               }`}
             >
-              Pipeline Slots (4)
+              Pipeline Slots (8)
             </button>
           </div>
         }
@@ -97,44 +119,62 @@ export const ModelsPage: React.FC = () => {
 
       {hubView === "hf" ? (
         <HuggingFaceStore />
+      ) : hubView === "custom" ? (
+        <CustomApiManagerCard />
       ) : (
         <>
           <Tabs
             label={t("nav.models")}
-            value={tab}
-            onChange={setModelTab}
-            items={MODEL_SLOTS.map((slot) => ({
-              id: slot,
-              label: t(`modelsHub.slots.${slot}.name`),
-              badge:
-                slots[slot].active && !slots[slot].ready ? (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-warning"
-                    aria-label={t("modelsHub.needsSetup")}
-                  />
-                ) : undefined,
-            }))}
+            value={activeCat}
+            onChange={(v) => handleSelectCategory(v as AiCategoryId)}
+            items={AI_CATEGORIES.map((cat) => {
+              const legacy = toLegacyModelSlot(cat.id);
+              return {
+                id: cat.id,
+                label: cat.shortLabel,
+                badge:
+                  legacy && slots[legacy].active && !slots[legacy].ready ? (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-warning"
+                      aria-label={t("modelsHub.needsSetup")}
+                    />
+                  ) : undefined,
+              };
+            })}
           />
 
           <div className="mt-6">
-            {visited.map((slot) => {
-              const Content = MODEL_TABS[slot];
-              const active = slot === tab;
+            {visited.map((catId) => {
+              const catMeta = AI_CATEGORIES.find((c) => c.id === catId)!;
+              const legacy = toLegacyModelSlot(catId);
+              const Content = legacy ? MODEL_TABS[legacy] : null;
+              const active = catId === activeCat;
               return (
                 <div
-                  key={slot}
+                  key={catId}
                   role="tabpanel"
                   hidden={!active}
-                  className={active ? "tab-reveal" : undefined}
+                  className={active ? "tab-reveal space-y-6" : undefined}
                 >
-                  <div className="mb-6">
-                    <UsedByTip slot={slot} />
+                  <div className="mb-2">
+                    {legacy ? (
+                      <UsedByTip slot={legacy} />
+                    ) : (
+                      <p className="text-[0.8125rem] text-muted">{catMeta.description}</p>
+                    )}
                   </div>
-                  {slot === "stt" && (
+                  {catId === "stt" && (
                     <RetiredSelectionPrompt placement="models" className="mb-6" />
                   )}
                   <Freeze freeze={!active}>
-                    <Content />
+                    {Content && <Content />}
+                    <div className={Content ? "mt-6" : ""}>
+                      <CustomApiManagerCard
+                        defaultCategory={catId}
+                        filterByCategory
+                        title={`+ Add Custom API / Online Model (${catMeta.shortLabel})`}
+                      />
+                    </div>
                   </Freeze>
                 </div>
               );
